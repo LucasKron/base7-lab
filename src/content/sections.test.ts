@@ -4,8 +4,17 @@ import { site, type SiteContent } from "./site";
 const item = { title: "Teste", text: "Teste" };
 
 describe("getSections", () => {
-  it("sem fatos aprovados nem canal validado, mostra só a apresentação", () => {
-    expect(getSections(site).map((s) => s.id)).toEqual(["sobre"]);
+  it("sem projetos nem canal validado, mostra apresentação, serviços e processo", () => {
+    expect(getSections(site).map((s) => s.id)).toEqual(["sobre", "solucoes", "processo"]);
+  });
+
+  it("serviços e processo saem do menu quando ficam sem conteúdo", () => {
+    const content: SiteContent = {
+      ...site,
+      solutions: { ...site.solutions, items: [] },
+      process: { ...site.process, steps: [] },
+    };
+    expect(getSections(content).map((s) => s.id)).toEqual(["sobre"]);
   });
 
   it("o contato entra quando há canal validado", () => {
@@ -13,23 +22,35 @@ describe("getSections", () => {
       ...site,
       contact: { ...site.contact, channels: [{ label: "Canal", href: "https://example.com" }] },
     };
-    expect(getSections(content).map((s) => s.id)).toEqual(["sobre", "contato"]);
+    expect(getSections(content).map((s) => s.id)).toEqual(["sobre", "solucoes", "processo", "contato"]);
   });
 
-  it("inclui soluções e projetos quando há conteúdo aprovado, na ordem da página", () => {
+  it("inclui serviços, processo e projetos quando há conteúdo, na ordem da página", () => {
     const content: SiteContent = {
       ...site,
       solutions: { ...site.solutions, items: [item] },
       projects: { ...site.projects, items: [{ id: "x", title: "Teste", description: "Teste", url: null, images: [], publishedAt: "2026-01-01" }] },
       contact: { ...site.contact, channels: [{ label: "Canal", href: "https://example.com" }] },
     };
-    expect(getSections(content).map((s) => s.id)).toEqual(["sobre", "solucoes", "projetos", "contato"]);
+    expect(getSections(content).map((s) => s.id)).toEqual(["sobre", "solucoes", "processo", "projetos", "contato"]);
   });
 });
 
 describe("conteúdo", () => {
-  it("não traz serviços, diferenciais, projetos nem canais sem aprovação", () => {
-    expect(site.solutions.items).toHaveLength(0);
+  it("traz os 4 serviços confirmados pelo usuário, uma frase cada", () => {
+    expect(site.solutions.items.map((i) => i.title)).toEqual(["Sistemas", "Sites", "Softwares", "Automações"]);
+    for (const { text } of site.solutions.items) {
+      expect(text).toMatch(/^[^.!?]+\.$/);
+      expect(text.length).toBeLessThanOrEqual(120);
+    }
+  });
+
+  it("traz as etapas genéricas do processo, em ordem, uma frase cada", () => {
+    expect(site.process.steps.map((s) => s.title)).toEqual(["Entender", "Construir", "Entregar"]);
+    for (const { text } of site.process.steps) expect(text).toMatch(/^[^.!?]+\.$/);
+  });
+
+  it("não traz diferenciais, projetos nem canais sem aprovação", () => {
     expect(site.about.highlights).toHaveLength(0);
     expect(site.projects.items).toHaveLength(0);
     expect(site.contact.channels).toHaveLength(0);
@@ -59,9 +80,11 @@ describe("conteúdo", () => {
     expect(description.length).toBeLessThanOrEqual(160);
   });
 
-  it("não cita clientes, resultados, números ou contatos não confirmados", () => {
+  it("não cita clientes, resultados, números, conquistas ou contatos não confirmados", () => {
     const text = JSON.stringify(site);
     expect(text).not.toMatch(/clientes?\b|cases?\b|resultados?|\d+\s*(%|anos|projetos)|@|https?:\/\/|whats/i);
+    expect(text).not.toMatch(/por que a base7|prêmi|líder|referência|mais de \d/i);
+    expect(JSON.stringify([site.solutions, site.process])).not.toMatch(/\d|por exemplo|ex\.:/i);
   });
 
   it("não promete canais nem disponibilidade em breve", () => {

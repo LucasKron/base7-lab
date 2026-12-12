@@ -37,6 +37,8 @@ describe("HomePage", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       site.about.title,
+      site.solutions.title,
+      site.process.title,
     ]);
   });
 
@@ -83,10 +85,58 @@ describe("HomePage", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("esconde soluções e a grade de diferenciais sem fatos aprovados", () => {
+  it("esconde a grade de diferenciais sem fatos aprovados", () => {
     render(<HomePage content={site} />);
-    expect(document.getElementById("solucoes")).toBeNull();
     expect(document.querySelector("#sobre .item-grid")).toBeNull();
+  });
+
+  it("serviços: 4 cartões com título e uma frase, logo depois do Sobre", () => {
+    render(<HomePage content={site} />);
+    const section = document.getElementById("solucoes")!;
+    expect(section.previousElementSibling).toHaveAttribute("id", "sobre");
+    expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("O que fazemos");
+    const cards = within(section).getAllByRole("listitem");
+    expect(cards.map((c) => within(c).getByRole("heading", { level: 3 }).textContent)).toEqual([
+      "Sistemas",
+      "Sites",
+      "Softwares",
+      "Automações",
+    ]);
+    for (const [i, card] of cards.entries()) expect(card).toHaveTextContent(site.solutions.items[i].text);
+    const nav = document.getElementById("menu-principal")!;
+    expect(within(nav).getByText("Serviços")).toHaveAttribute("href", "#solucoes");
+  });
+
+  it("processo: lista ordenada de etapas, entre serviços e projetos", () => {
+    render(<HomePage content={withProjects} />);
+    const section = document.getElementById("processo")!;
+    expect(section.previousElementSibling).toHaveAttribute("id", "solucoes");
+    expect(section.nextElementSibling).toHaveAttribute("id", "projetos");
+    const list = section.querySelector("ol")!;
+    expect(list).not.toBeNull();
+    const steps = within(list).getAllByRole("listitem");
+    expect(steps.map((s) => within(s).getByRole("heading", { level: 3 }).textContent)).toEqual([
+      "Entender",
+      "Construir",
+      "Entregar",
+    ]);
+    // O número da etapa é visual (a lista ordenada já diz a ordem).
+    expect(steps[0].querySelector(".process__number")).toHaveAttribute("aria-hidden", "true");
+    expect(steps[0].querySelector(".process__number")).toHaveTextContent("01");
+    const nav = document.getElementById("menu-principal")!;
+    expect(within(nav).getByText("Processo")).toHaveAttribute("href", "#processo");
+  });
+
+  it("sem serviços nem etapas, as duas seções e seus links somem", () => {
+    const empty: SiteContent = {
+      ...site,
+      solutions: { ...site.solutions, items: [] },
+      process: { ...site.process, steps: [] },
+    };
+    const { container } = render(<HomePage content={empty} />);
+    expect(document.getElementById("solucoes")).toBeNull();
+    expect(document.getElementById("processo")).toBeNull();
+    expect(container.querySelectorAll('a[href="#solucoes"], a[href="#processo"]')).toHaveLength(0);
   });
 
   it("mostra projetos e o item no menu só quando há conteúdo", () => {
@@ -115,11 +165,15 @@ describe("HomePage", () => {
     const { container } = render(<HomePage content={site} />);
     expect(container.querySelector(".bg .bg__static")).not.toBeNull();
     const figure = container.querySelector<HTMLElement>("pre.ascii-planet")!;
-    // Planeta junto da logo oficial, na área da marca (não na coluna do texto);
-    // a figura antiga (símbolo ⇄ heptágono) saiu.
-    expect(figure.closest(".hero__mark")).not.toBeNull();
+    // Planeta em faixa própria depois do texto da abertura; a logo saiu do
+    // centro (fica só no cabeçalho e no rodapé) e a figura antiga não volta.
+    const band = figure.closest(".hero__planet")!;
+    expect(band).not.toBeNull();
+    expect(band.parentElement).toHaveAttribute("id", "inicio");
+    expect(band.previousElementSibling).toHaveClass("hero__inner");
     expect(figure.closest(".hero__text")).toBeNull();
-    expect(container.querySelector(".hero__mark .hero__symbol")).not.toBeNull();
+    expect(container.querySelector("#inicio img, #inicio svg, .hero__symbol, .hero__mark")).toBeNull();
+    expect(container.querySelectorAll(".site-header__logo, .site-footer__logo")).toHaveLength(2);
     expect(container.querySelector(".ascii-figure")).toBeNull();
     const art = Array.from(container.querySelectorAll<HTMLElement>("pre.ascii"));
     expect(art.map((el) => el.className)).toEqual(["ascii ascii--transition-a", "ascii ascii--transition-b"]);
