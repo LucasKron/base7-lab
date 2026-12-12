@@ -41,20 +41,24 @@ func (a *app) siteRoutes(api *http.ServeMux) {
 	api.HandleFunc("POST /api/admin/site", a.private(a.publishSite))
 }
 
-var contactDomain = regexp.MustCompile(`(?i)^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$`)
+var webDomain = regexp.MustCompile(`(?i)^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$`)
 var phone = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
 var emailAddress = regexp.MustCompile("^[a-zA-Z0-9._+%-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$")
+
+func validHTTPS(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme == "https" && webDomain.MatchString(u.Hostname()) && u.User == nil &&
+		len(raw) <= 2048 && !strings.ContainsAny(raw, " \\") && (u.Port() == "" || u.Port() == "443")
+}
 
 func validChannel(c *channel) bool {
 	switch c.Type {
 	case "email":
-		return emailAddress.MatchString(c.Address) && validEmail(c.Address) && contactDomain.MatchString(strings.SplitN(c.Address, "@", 2)[1])
+		return emailAddress.MatchString(c.Address) && validEmail(c.Address) && webDomain.MatchString(strings.SplitN(c.Address, "@", 2)[1])
 	case "whatsapp":
 		return phone.MatchString(c.Address)
 	case "url":
-		u, err := url.Parse(c.Address)
-		return err == nil && u.Scheme == "https" && contactDomain.MatchString(u.Hostname()) && u.User == nil &&
-			len(c.Address) <= 2048 && !strings.ContainsAny(c.Address, " \\") && (u.Port() == "" || u.Port() == "443")
+		return validHTTPS(c.Address)
 	}
 	return false
 }
