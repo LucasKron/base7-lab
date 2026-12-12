@@ -1,10 +1,13 @@
+import { AsciiTransition } from "@/components/AsciiArt";
 import { ContactChannels } from "@/components/Contact";
 import { Hero } from "@/components/Hero";
+import { InteractiveBackground } from "@/components/InteractiveBackground";
 import { ItemGrid } from "@/components/ItemGrid";
 import { PreviewNotice } from "@/components/PreviewNotice";
 import { Section } from "@/components/Section";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { StaticNetwork } from "@/components/StaticNetwork";
 import { getSections } from "@/content/sections";
 import type { SiteContent } from "@/content/site";
 
@@ -17,6 +20,9 @@ export function HomePage({ content }: { content: SiteContent }) {
 
   return (
     <>
+      <InteractiveBackground>
+        <StaticNetwork />
+      </InteractiveBackground>
       <a className="skip-link" href="#conteudo">
         Pular para o conteúdo
       </a>
@@ -24,6 +30,7 @@ export function HomePage({ content }: { content: SiteContent }) {
       <SiteHeader name={content.name} sections={sections} />
       <main id="conteudo" tabIndex={-1}>
         <Hero hero={content.hero} />
+        <AsciiTransition variant="transition-a" />
         <Section id="sobre" index={indexOf("sobre")} title={content.about.title} lead={content.about.lead}>
           {content.about.highlights.length > 0 ? <ItemGrid items={content.about.highlights} /> : null}
         </Section>
@@ -52,6 +59,7 @@ export function HomePage({ content }: { content: SiteContent }) {
             <ContactChannels channels={content.contact.channels} />
           </Section>
         ) : null}
+        <AsciiTransition variant="transition-b" />
       </main>
       <SiteFooter name={content.name} note={content.footer.note} sections={sections} />
     </>
