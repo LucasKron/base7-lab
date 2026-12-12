@@ -1,16 +1,15 @@
 /* ==========================================================================
-   Tokens provisórios e neutros. A identidade oficial entra no PR 3,
-   trocando apenas estas variáveis.
+   Identidade Base7: preto e branco com cinzas discretos (paleta autorizada).
    ========================================================================== */
 :root {
-  --color-bg: #07080a;
-  --color-surface: rgb(255 255 255 / 0.03);
-  --color-border: rgb(255 255 255 / 0.09);
-  --color-border-strong: rgb(255 255 255 / 0.22);
-  --color-text: #eef0f3;
-  --color-muted: #a3a9b3;
-  --color-accent: #d9dde3;
-  --color-notice: #f2d27c;
+  --color-bg: #000000;
+  --color-surface: rgb(255 255 255 / 0.035);
+  --color-border: rgb(255 255 255 / 0.1);
+  --color-border-strong: rgb(255 255 255 / 0.26);
+  --color-text: #ffffff;
+  --color-muted: #a6a6ab;
+  --color-accent: #d4d4d8;
+  --color-notice: #c8c8cc;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
@@ -117,7 +116,7 @@ ul[role="list"] {
 
 .preview-notice {
   padding: 0.5rem var(--gutter);
-  border-bottom: 1px dashed rgb(242 210 124 / 0.4);
+  border-bottom: 1px dashed var(--color-border-strong);
   color: var(--color-notice);
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -131,7 +130,7 @@ ul[role="list"] {
   top: 0;
   z-index: 50;
   border-bottom: 1px solid var(--color-border);
-  background: rgb(7 8 10 / 0.72);
+  background: rgb(0 0 0 / 0.7);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   backdrop-filter: blur(14px) saturate(140%);
 }
@@ -146,10 +145,18 @@ ul[role="list"] {
 }
 
 .site-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
   font-weight: 700;
   font-size: 1.125rem;
   letter-spacing: 0.02em;
   text-decoration: none;
+}
+
+.site-header__logo {
+  height: 1.75rem;
+  width: auto;
 }
 
 .site-header__nav ul {
@@ -256,13 +263,61 @@ section[id] {
 .hero {
   display: flex;
   align-items: center;
+  overflow: clip;
   min-height: min(88svh, 56rem);
   padding-block: clamp(4rem, 12vh, 8rem);
 }
 
 .hero__inner {
   display: grid;
+  align-items: center;
+  gap: 3rem;
+}
+
+.hero__text {
+  display: grid;
   gap: 1.5rem;
+}
+
+.hero__mark {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  order: -1;
+}
+
+.hero__mark::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(32rem, 120vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle closest-side, rgb(255 255 255 / 0.08), transparent);
+  pointer-events: none;
+}
+
+.hero__symbol {
+  position: relative;
+  height: clamp(6rem, 22vw, 9rem);
+  width: auto;
+  filter: drop-shadow(0 0 2.5rem rgb(255 255 255 / 0.12));
+}
+
+@media (min-width: 56rem) {
+  .hero__inner {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 4rem;
+  }
+
+  .hero__mark {
+    order: 0;
+  }
+
+  .hero__symbol {
+    height: clamp(14rem, 26vw, 20rem);
+  }
 }
 
 .hero__eyebrow,
@@ -420,8 +475,16 @@ section[id] {
 }
 
 .site-footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--color-text);
   font-weight: 700;
+}
+
+.site-footer__logo {
+  height: 1.25rem;
+  width: auto;
 }
 
 .site-footer__nav {

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const sections = ["sobre", "solucoes", "contato"];
+const sections = ["sobre", "contato"];
 
 test.describe("estrutura institucional", () => {
   test("metadados e idioma", async ({ page }) => {
@@ -30,11 +30,11 @@ test.describe("estrutura institucional", () => {
     }
   });
 
-  test("a chamada principal leva ao contato", async ({ page }) => {
+  test("a chamada principal leva à apresentação", async ({ page }) => {
     await page.goto("/");
     await page.locator(".hero .button").click();
-    await expect(page).toHaveURL(/#contato$/);
-    await expect(page.locator("#contato h2")).toBeInViewport();
+    await expect(page).toHaveURL(/#sobre$/);
+    await expect(page.locator("#sobre h2")).toBeInViewport();
   });
 
   test("navegação pelo menu", async ({ page, isMobile }) => {

@@ -13,7 +13,6 @@ describe("HomePage", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       site.about.title,
-      site.solutions.title,
       site.contact.title,
     ]);
   });
@@ -28,17 +27,14 @@ describe("HomePage", () => {
     }
   });
 
-  it("a chamada principal leva ao contato", () => {
+  it("a chamada principal leva à apresentação", () => {
     render(<HomePage content={site} />);
-    expect(screen.getByRole("link", { name: new RegExp(site.hero.cta.label.replace(/[[\]]/g, "\\$&")) })).toHaveAttribute(
-      "href",
-      "#contato",
-    );
+    expect(screen.getByRole("link", { name: new RegExp(site.hero.cta.label) })).toHaveAttribute("href", "#sobre");
   });
 
   it("mostra o aviso de prévia enquanto o conteúdo é provisório", () => {
     render(<HomePage content={site} />);
-    expect(screen.getByRole("note")).toHaveTextContent(/Prévia local/);
+    expect(screen.getByRole("note")).toHaveTextContent(site.previewNotice);
     render(<HomePage content={{ ...site, isPlaceholder: false }} />);
     expect(screen.getAllByRole("note")).toHaveLength(1);
   });
@@ -60,6 +56,12 @@ describe("HomePage", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  it("esconde soluções e a grade de diferenciais sem fatos aprovados", () => {
+    render(<HomePage content={site} />);
+    expect(document.getElementById("solucoes")).toBeNull();
+    expect(document.querySelector("#sobre .item-grid")).toBeNull();
+  });
+
   it("mostra projetos e o item no menu só quando há conteúdo", () => {
     const { unmount } = render(<HomePage content={site} />);
     expect(document.getElementById("projetos")).toBeNull();
@@ -68,6 +70,11 @@ describe("HomePage", () => {
     expect(document.getElementById("projetos")).not.toBeNull();
     const nav = screen.getByRole("navigation", { name: "Principal" });
     expect(within(nav).getByRole("link", { name: "Projetos" })).toHaveAttribute("href", "#projetos");
+  });
+
+  it("o link da marca tem nome acessível", () => {
+    render(<HomePage content={site} />);
+    expect(screen.getByRole("link", { name: "Base7, início" })).toHaveAttribute("href", "#inicio");
   });
 
   it("oferece link para pular para o conteúdo", () => {

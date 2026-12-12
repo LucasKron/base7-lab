@@ -11,6 +11,7 @@ import type { SiteContent } from "@/content/site";
 export function HomePage({ content }: { content: SiteContent }) {
   const sections = getSections(content);
   const indexOf = (id: string) => sections.findIndex((s) => s.id === id) + 1;
+  const hasSolutions = content.solutions.items.length > 0;
   const hasProjects = content.projects.items.length > 0;
 
   return (
@@ -18,21 +19,23 @@ export function HomePage({ content }: { content: SiteContent }) {
       <a className="skip-link" href="#conteudo">
         Pular para o conteúdo
       </a>
-      {content.isPlaceholder ? <PreviewNotice /> : null}
+      {content.isPlaceholder ? <PreviewNotice text={content.previewNotice} /> : null}
       <SiteHeader name={content.name} sections={sections} />
       <main id="conteudo" tabIndex={-1}>
         <Hero hero={content.hero} />
         <Section id="sobre" index={indexOf("sobre")} title={content.about.title} lead={content.about.lead}>
-          <ItemGrid items={content.about.highlights} />
+          {content.about.highlights.length > 0 ? <ItemGrid items={content.about.highlights} /> : null}
         </Section>
-        <Section
-          id="solucoes"
-          index={indexOf("solucoes")}
-          title={content.solutions.title}
-          lead={content.solutions.lead}
-        >
-          <ItemGrid items={content.solutions.items} />
-        </Section>
+        {hasSolutions ? (
+          <Section
+            id="solucoes"
+            index={indexOf("solucoes")}
+            title={content.solutions.title}
+            lead={content.solutions.lead}
+          >
+            <ItemGrid items={content.solutions.items} />
+          </Section>
+        ) : null}
         {hasProjects ? (
           <Section
             id="projetos"

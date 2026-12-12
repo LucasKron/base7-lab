@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SectionRef } from "@/content/sections";
+import { Logo } from "./Logo";
 
 type Props = { name: string; sections: SectionRef[] };
 
@@ -29,8 +30,9 @@ export function SiteHeader({ name, sections }: Props) {
   return (
     <header className="site-header" data-open={open ? "true" : "false"}>
       <div className="container site-header__inner">
-        <a className="site-header__brand" href="#inicio">
-          {name}
+        <a className="site-header__brand" href="#inicio" aria-label={`${name}, início`}>
+          <Logo className="site-header__logo" />
+          <span aria-hidden="true">{name}</span>
         </a>
         <button
           ref={toggleRef}

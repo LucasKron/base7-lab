@@ -1,25 +1,42 @@
 import { getSections } from "./sections";
-import { site } from "./site";
+import { site, type SiteContent } from "./site";
+
+const item = { title: "Teste", text: "Teste" };
 
 describe("getSections", () => {
-  it("lista as seções na ordem da página e omite projetos sem conteúdo", () => {
-    expect(getSections(site).map((s) => s.id)).toEqual(["sobre", "solucoes", "contato"]);
+  it("sem fatos aprovados, mostra só apresentação e contato", () => {
+    expect(getSections(site).map((s) => s.id)).toEqual(["sobre", "contato"]);
   });
 
-  it("inclui projetos quando há conteúdo autorizado", () => {
-    const content = {
+  it("inclui soluções e projetos quando há conteúdo aprovado, na ordem da página", () => {
+    const content: SiteContent = {
       ...site,
-      projects: { ...site.projects, items: [{ title: "Teste", text: "Teste" }] },
+      solutions: { ...site.solutions, items: [item] },
+      projects: { ...site.projects, items: [item] },
     };
     expect(getSections(content).map((s) => s.id)).toEqual(["sobre", "solucoes", "projetos", "contato"]);
   });
 });
 
-describe("conteúdo de teste", () => {
-  it("está marcado como provisório e não traz canais nem projetos inventados", () => {
-    expect(site.isPlaceholder).toBe(true);
-    expect(site.contact.channels).toHaveLength(0);
+describe("conteúdo", () => {
+  it("não traz serviços, diferenciais, projetos nem canais sem aprovação", () => {
+    expect(site.solutions.items).toHaveLength(0);
+    expect(site.about.highlights).toHaveLength(0);
     expect(site.projects.items).toHaveLength(0);
+    expect(site.contact.channels).toHaveLength(0);
+  });
+
+  it("segue em prévia, sem domínio definido", () => {
+    expect(site.isPlaceholder).toBe(true);
     expect(site.meta.url).toBeNull();
+  });
+
+  it("não contém mais marcadores de conteúdo genérico", () => {
+    expect(JSON.stringify(site)).not.toMatch(/\[Exemplo\]/);
+  });
+
+  it("a chamada principal aponta para uma seção exibida", () => {
+    const ids = ["inicio", ...getSections(site).map((s) => s.id)];
+    expect(ids).toContain(site.hero.cta.href.slice(1));
   });
 });
