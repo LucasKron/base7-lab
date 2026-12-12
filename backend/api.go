@@ -39,6 +39,7 @@ func validOrigin(value string) bool {
 }
 
 func (a *app) routes(api *http.ServeMux) {
+	a.siteRoutes(api)
 	api.HandleFunc("POST /api/admin/session", a.withSession(a.login))
 	api.HandleFunc("GET /api/admin/session", a.private(a.session))
 	api.HandleFunc("DELETE /api/admin/session", a.withSession(a.logout))
