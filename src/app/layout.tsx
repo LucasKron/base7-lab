@@ -27,16 +27,9 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-// Marca o <html> com `js` antes da pintura, para o CSS aplicar o menu recolhível
-// só quando o JavaScript estiver disponível.
-const jsFlag = "document.documentElement.classList.add('js')";
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: jsFlag }} />
-      </head>
+    <html lang="pt-BR">
       <body>{children}</body>
     </html>
   );
