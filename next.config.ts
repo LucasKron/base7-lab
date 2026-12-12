@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: { unoptimized: true },
   poweredByHeader: false,
+  experimental: { proxyClientMaxBodySize: "26mb" },
   async rewrites() {
     return [{ source: "/api/:path*", destination: backendURL() + "/api/:path*" }];
   },

@@ -43,6 +43,7 @@ func (a *app) routes(api *http.ServeMux) {
 	api.HandleFunc("POST /api/admin/session", a.withSession(a.login))
 	api.HandleFunc("GET /api/admin/session", a.private(a.session))
 	api.HandleFunc("DELETE /api/admin/session", a.withSession(a.logout))
+	a.projectRoutes(api)
 }
 
 func sendJSON(w http.ResponseWriter, status int, data any) {
