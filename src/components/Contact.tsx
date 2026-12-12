@@ -8,12 +8,13 @@ export function ContactChannels({ channels }: { channels: Link[] }) {
         const external = /^https?:\/\//.test(channel.href);
         return (
           <li key={channel.href}>
+            <p>{channel.label}</p>
             <a
-              className="contact__link"
+              className="button"
               href={channel.href}
               {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
             >
-              {channel.label}
+              Pedir orçamento <span aria-hidden="true">↗</span>
             </a>
           </li>
         );
