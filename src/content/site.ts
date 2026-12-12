@@ -1,5 +1,7 @@
+import type { Project } from "@/editorial/types";
+
 /**
- * Fonte única dos textos e dados institucionais.
+ * Conteúdo institucional básico enquanto não há publicação no painel.
  *
  * Redação PROPOSTA pela equipe (autorizada pelo usuário), em revisão pelo CMO.
  * Título e CTA da abertura: aprovados pelo CMO para a prévia (aprovação
@@ -35,7 +37,7 @@ export type SiteContent = {
   /** Seção só aparece com serviços aprovados. */
   solutions: { title: string; lead: string; items: Item[] };
   /** Só aparece quando houver projetos comprovados e autorizados. */
-  projects: { title: string; lead: string; items: Item[] };
+  projects: { title: string; lead: string; items: Project[] };
   /**
    * Só canais oficiais validados. Lista vazia = a seção de contato e os links
    * para ela (menu e rodapé) não aparecem; com canal validado, aparecem juntos.

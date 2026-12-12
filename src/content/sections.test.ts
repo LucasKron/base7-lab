@@ -20,7 +20,7 @@ describe("getSections", () => {
     const content: SiteContent = {
       ...site,
       solutions: { ...site.solutions, items: [item] },
-      projects: { ...site.projects, items: [item] },
+      projects: { ...site.projects, items: [{ id: "x", title: "Teste", description: "Teste", url: null, images: [], publishedAt: "2026-01-01" }] },
       contact: { ...site.contact, channels: [{ label: "Canal", href: "https://example.com" }] },
     };
     expect(getSections(content).map((s) => s.id)).toEqual(["sobre", "solucoes", "projetos", "contato"]);

@@ -19,7 +19,7 @@ function internalLinksResolve(container: HTMLElement) {
 
 const withProjects: SiteContent = {
   ...site,
-  projects: { title: "Projetos", lead: "", items: [{ title: "Caso X", text: "Teste" }] },
+  projects: { title: "Projetos", lead: "", items: [{ id: "x", title: "Caso X", description: "Teste", images: [], url: null, publishedAt: "2026-01-01" }] },
 };
 
 describe("HomePage", () => {
@@ -78,7 +78,8 @@ describe("HomePage", () => {
 
   it("exibe canais externos com abertura segura", () => {
     render(<HomePage content={withChannel} />);
-    const link = screen.getByRole("link", { name: "Canal teste" });
+    expect(screen.getByText("Canal teste")).toBeVisible();
+    const link = screen.getByRole("link", { name: "Pedir orçamento" });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 

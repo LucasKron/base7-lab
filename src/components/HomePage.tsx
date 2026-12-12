@@ -1,4 +1,5 @@
 import { AsciiTransition } from "@/components/AsciiArt";
+import { Catalog } from "@/components/Catalog";
 import { ContactChannels } from "@/components/Contact";
 import { Hero } from "@/components/Hero";
 import { InteractiveBackground } from "@/components/InteractiveBackground";
@@ -12,7 +13,7 @@ import { StaticNetwork } from "@/components/StaticNetwork";
 import { getSections } from "@/content/sections";
 import type { SiteContent } from "@/content/site";
 
-export function HomePage({ content }: { content: SiteContent }) {
+export function HomePage({ content, projectsUnavailable = false }: { content: SiteContent; projectsUnavailable?: boolean }) {
   const sections = getSections(content);
   const indexOf = (id: string) => sections.findIndex((s) => s.id === id) + 1;
   const hasSolutions = content.solutions.items.length > 0;
@@ -54,9 +55,12 @@ export function HomePage({ content }: { content: SiteContent }) {
             title={content.projects.title}
             lead={content.projects.lead}
           >
-            <ItemGrid items={content.projects.items} />
+            <Catalog projects={content.projects.items} />
           </Section>
         ) : null}
+        {projectsUnavailable && (
+          <p className="container catalog__notice" role="status">Catálogo temporariamente indisponível.</p>
+        )}
         {hasContact ? (
           <Section id="contato" index={indexOf("contato")} title={content.contact.title} lead={content.contact.lead}>
             <ContactChannels channels={content.contact.channels} />
