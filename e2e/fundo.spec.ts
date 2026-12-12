@@ -261,24 +261,61 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     type Box = { x: number; y: number; width: number; height: number };
 
-    test("aparece já na abertura, em destaque, sem cobrir a logo, textos nem controles", async ({ page, isMobile }) => {
+    /** Leva o planeta ao meio da tela (ele fica logo abaixo do texto da abertura). */
+    const showPlanet = (page: Page) =>
+      page.locator("pre.ascii-planet").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    /** Largura do disco do planeta em px: 37 linhas de altura = 37 em. */
+    const discWidth = (page: Page) =>
+      page.locator("pre.ascii-planet").evaluate((el) => 37 * parseFloat(getComputedStyle(el).fontSize));
+
+    test("abertura sem a logo no centro: a marca fica só no cabeçalho e no rodapé", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.locator(".hero__symbol, .hero__mark, #inicio img, #inicio svg")).toHaveCount(0);
+      await expect(page.locator(".site-header__logo")).toBeVisible();
+      await expect(page.locator(".site-footer__logo")).toHaveCount(1);
+    });
+
+    test("faixa própria, centralizada, com espaço em volta e sem cobrir textos nem controles", async ({ page, isMobile }) => {
       await page.goto("/");
       const planet = page.locator("pre.ascii-planet");
       await expect(planet).toHaveAttribute("data-state", "animated");
       const vp = page.viewportSize()!;
+      const band = page.locator(".hero__planet");
+      const bandBox = (await band.boundingBox())!;
+      // Faixa de largura total, depois do texto da abertura.
+      expect(Math.abs(bandBox.width - vp.width)).toBeLessThanOrEqual(1);
+      const lead = (await page.locator(".hero__lead").boundingBox())!;
+      expect(bandBox.y).toBeGreaterThanOrEqual(lead.y + lead.height);
+      // Espaço generoso acima e abaixo do desenho.
+      const pad = await band.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)];
+      });
+      for (const p of pad) expect(p).toBeGreaterThanOrEqual(48);
+
+      await showPlanet(page);
       const box = (await planet.boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(0);
+      // Centralizado na horizontal.
+      expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThanOrEqual(2);
+      // Inteiro na altura da tela, abaixo do cabeçalho fixo.
+      const header = (await page.locator(".site-header").boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
       expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
-      // Destaque: bloco grande (no celular, quase a largura toda).
-      expect(box.width).toBeGreaterThan(isMobile ? vp.width * 0.8 : 380);
-      expect(box.height).toBeGreaterThan(isMobile ? 260 : 320);
-      const logo = (await page.locator(".hero__symbol").boundingBox())!;
-      expect(overlap(box, logo)).toBe(false);
-      for (const sel of ["h1", ".hero__lead", ".hero .button", ".site-header"]) {
-        const other = await page.locator(sel).first().boundingBox();
-        if (other) expect(overlap(box, other), sel).toBe(false);
+      // Destaque: no desktop o desenho inteiro cabe e é grande; no celular o
+      // disco ocupa quase a largura toda (só o céu das laterais fica de fora).
+      const disc = await discWidth(page);
+      if (isMobile) {
+        expect(disc).toBeGreaterThan(vp.width * 0.8);
+        expect(disc).toBeLessThanOrEqual(vp.width);
+      } else {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+        expect(box.width).toBeGreaterThan(640);
+        expect(box.height).toBeGreaterThan(440);
+      }
+      for (const sel of ["h1", ".hero__lead", ".hero .button"]) {
+        const other = (await page.locator(sel).first().boundingBox())!;
+        expect(overlap(box, other), sel).toBe(false);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       // Tamanho estável enquanto os caracteres mudam.
@@ -286,25 +323,46 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       expect(await planet.boundingBox()).toEqual(box);
     });
 
-    test("em 320 px o planeta inteiro cabe e segue legível", async ({ page }) => {
+    test("em 320 px o disco inteiro cabe, segue legível e não há rolagem lateral", async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto("/");
       const planet = page.locator("pre.ascii-planet");
       await expect(planet).toBeVisible();
-      const box = (await planet.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(320);
-      expect(box.width).toBeGreaterThan(250);
+      await showPlanet(page);
       const fontSize = await planet.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
       expect(fontSize).toBeGreaterThanOrEqual(7.5);
-      // O desenho não é cortado: a caixa comporta as 56 colunas.
-      const fits = await planet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
-      expect(fits).toBe(true);
+      const disc = await discWidth(page);
+      expect(disc).toBeGreaterThan(250);
+      expect(disc).toBeLessThanOrEqual(320);
+      const box = (await planet.boundingBox())!;
+      expect(Math.abs(box.x + box.width / 2 - 160)).toBeLessThanOrEqual(2);
+      expect(box.height).toBeLessThanOrEqual(640);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+    test("blocos e pontos têm a mesma largura dos outros caracteres (grade não entorta)", async ({ page }) => {
+      await page.goto("/");
+      const widths = await page.locator("pre.ascii-planet").evaluate((pre) => {
+        const probe = document.createElement("span");
+        const cs = getComputedStyle(pre);
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font-family:${cs.fontFamily};font-size:${cs.fontSize};letter-spacing:0`;
+        pre.parentElement!.appendChild(probe);
+        const out: Record<string, number> = {};
+        for (const ch of ["0", "█", "▓", "▒", "░", "·", ".", "+", " "]) {
+          probe.textContent = ch.repeat(40);
+          out[ch] = probe.getBoundingClientRect().width;
+        }
+        probe.remove();
+        return out;
+      });
+      console.log("largura de 40 caracteres:", JSON.stringify(widths));
+      for (const [ch, w] of Object.entries(widths)) expect(Math.abs(w - widths["0"]), ch).toBeLessThanOrEqual(widths["0"] * 0.02);
     });
 
     test("gira: a superfície muda entre dois instantes e o contorno fica no lugar", async ({ page }) => {
       await page.goto("/");
+      await showPlanet(page);
       const planet = page.locator("pre.ascii-planet");
       await expect(planet).toHaveAttribute("data-state", "animated");
       await expect(planet).toHaveAttribute("data-frames", /\d+/);
@@ -318,6 +376,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
 
     test("leve: no máximo ~12 quadros por segundo e para com a aba oculta", async ({ page }) => {
       await page.goto("/");
+      await showPlanet(page);
       const planet = page.locator("pre.ascii-planet");
       await expect(planet).toHaveAttribute("data-frames", /\d+/);
       const frames = async () => Number(await planet.getAttribute("data-frames"));
@@ -336,6 +395,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
 
     test("fora da tela para de desenhar", async ({ page }) => {
       await page.goto("/");
+      await showPlanet(page);
       const planet = page.locator("pre.ascii-planet");
       await expect(planet).toHaveAttribute("data-frames", /\d+/);
       const frames = async () => Number(await planet.getAttribute("data-frames"));
@@ -346,7 +406,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       const f1 = await frames();
       await page.waitForTimeout(800);
       expect(await frames()).toBe(f1);
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await showPlanet(page);
       await expect.poll(frames).toBeGreaterThan(f1);
     });
 
@@ -355,6 +415,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       await page.goto("/", { waitUntil: "networkidle" });
+      await showPlanet(page);
       const planet = page.locator("pre.ascii-planet");
       await expect(planet).toHaveAttribute("data-frames", /\d+/);
       await page.waitForTimeout(1000);

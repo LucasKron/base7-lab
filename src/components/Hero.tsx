@@ -1,6 +1,5 @@
 import type { SiteContent } from "@/content/site";
 import { AsciiPlanet } from "./AsciiPlanet";
-import { Logo } from "./Logo";
 
 export function Hero({ hero }: { hero: SiteContent["hero"] }) {
   return (
@@ -19,10 +18,10 @@ export function Hero({ hero }: { hero: SiteContent["hero"] }) {
             </span>
           </a>
         </div>
-        <div className="hero__mark" aria-hidden="true">
-          <Logo className="hero__symbol" />
-          <AsciiPlanet className="hero__planet" />
-        </div>
+      </div>
+      {/* Planeta em destaque: faixa própria, centralizada, com espaço para ser visto. */}
+      <div className="hero__planet" aria-hidden="true">
+        <AsciiPlanet />
       </div>
     </section>
   );
