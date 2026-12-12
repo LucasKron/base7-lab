@@ -13,13 +13,13 @@ describe("AsciiArt", () => {
   });
 
   it("é decorativo: fora dos leitores de tela e sem elementos interativos", () => {
-    const { container } = render(<AsciiArt variant="hero" className="extra" />);
+    const { container } = render(<AsciiArt variant="transition-a" className="extra" />);
     const pre = container.querySelector("pre")!;
     expect(pre).toHaveAttribute("aria-hidden", "true");
-    expect(pre).toHaveClass("ascii", "ascii--hero", "extra");
+    expect(pre).toHaveClass("ascii", "ascii--transition-a", "extra");
     // O desenho vem do CSS (data-art), não é texto da página.
     expect(pre.textContent).toBe("");
-    expect(pre).toHaveAttribute("data-art", ASCII_ART.hero.join("\n"));
+    expect(pre).toHaveAttribute("data-art", ASCII_ART["transition-a"].join("\n"));
   });
 
   it("a transição fica numa faixa própria, também oculta", () => {
