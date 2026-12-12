@@ -352,64 +352,18 @@ section[id] {
 }
 
 .hero {
-  display: flex;
-  align-items: center;
   overflow: clip;
-  min-height: min(88svh, 56rem);
-  padding-block: clamp(4rem, 12vh, 8rem);
+  padding-block-start: clamp(4rem, 12vh, 8rem);
 }
 
 .hero__inner {
   display: grid;
-  align-items: center;
   gap: 3rem;
 }
 
 .hero__text {
   display: grid;
   gap: 1.5rem;
-}
-
-.hero__mark {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  order: -1;
-}
-
-.hero__mark::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(32rem, 120vw);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(circle closest-side, rgb(255 255 255 / 0.08), transparent);
-  pointer-events: none;
-}
-
-.hero__symbol {
-  position: relative;
-  height: clamp(6rem, 22vw, 9rem);
-  width: auto;
-  filter: drop-shadow(0 0 2.5rem rgb(255 255 255 / 0.12));
-}
-
-@media (min-width: 56rem) {
-  .hero__inner {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: 4rem;
-  }
-
-  .hero__mark {
-    order: 0;
-  }
-
-  /* Menor que antes para a figura ASCII caber abaixo, ainda na primeira tela. */
-  .hero__symbol {
-    height: clamp(10rem, 18vw, 15rem);
-  }
 }
 
 .hero__eyebrow,
@@ -534,6 +488,20 @@ section[id] {
 
 .card__text {
   color: var(--color-muted);
+}
+
+/* Como trabalhamos: etapas em ordem, numeradas. */
+.process {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.process__number {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.12em;
 }
 
 
@@ -747,46 +715,55 @@ section[id] {
 }
 
 /*
- * Figura ASCII animada da abertura (AsciiFigure): área própria ao lado da
- * logo, com tamanho fixo em caracteres (34 × 16) para nada se mexer em volta.
- * No celular fica à direita da logo; em telas largas, abaixo dela.
+ * Planeta da abertura (AsciiPlanet): faixa de largura total, centralizada,
+ * com bastante espaço acima e abaixo para a animação ser vista antes do resto.
+ * Grade fixa de 96 × 40 caracteres (o tamanho nunca muda entre quadros).
+ * A letra acompanha a largura da faixa (cqi): no desktop o desenho inteiro
+ * cabe; em telas estreitas o disco do planeta ocupa quase toda a largura e
+ * só o céu das laterais fica de fora (cortado, sem rolagem horizontal).
  */
-.hero__mark {
-  align-items: center;
-  gap: 1.25rem;
+.hero__planet {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  overflow: clip;
+  padding-block: clamp(3rem, 12vh, 8rem);
+  container-type: inline-size;
 }
 
-.ascii-figure {
+.hero__planet::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(48rem, 110vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle closest-side, rgb(255 255 255 / 0.06), transparent);
+  pointer-events: none;
+}
+
+.ascii-planet {
   position: relative;
   flex: none;
-  width: 34ch;
-  height: calc(16 * 1.1em);
+  width: 96ch;
+  height: 40em;
   margin: 0;
   overflow: hidden;
   contain: strict;
-  color: rgb(255 255 255 / 0.7);
+  color: rgb(255 255 255 / 0.82);
   font-family: var(--font-mono);
-  font-size: clamp(0.5rem, 2.55vw, 0.625rem);
-  line-height: 1.1;
+  font-size: 0.375rem;
+  font-size: min(0.875rem, calc(100cqi / 42));
+  line-height: 1;
   letter-spacing: 0;
   white-space: pre;
   pointer-events: none;
   user-select: none;
 }
 
-.ascii-figure::before {
+.ascii-planet::before {
   content: attr(data-art);
-}
-
-@media (min-width: 56rem) {
-  .hero__mark {
-    flex-direction: column;
-    gap: 2rem;
-  }
-
-  .ascii-figure {
-    font-size: 0.75rem;
-  }
 }
 
 /* Transições entre seções: faixa própria, desenho alinhado à direita. */

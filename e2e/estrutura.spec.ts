@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Sem canal validado, a seção de contato fica oculta (decisão do CMO).
-const sections = ["sobre"];
+// Sem canal validado, a seção de contato fica oculta (decisão do CMO); sem a
+// API, o catálogo de projetos também. Serviços e processo são textos locais.
+const sections = ["sobre", "solucoes", "processo"];
 
 test.describe("estrutura institucional", () => {
   test("metadados e idioma", async ({ page }) => {
@@ -19,6 +20,15 @@ test.describe("estrutura institucional", () => {
     await page.goto("/");
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("main h2")).toHaveCount(sections.length);
+  });
+
+  test("ordem: abertura com o planeta, Sobre, serviços e processo", async ({ page }) => {
+    await page.goto("/");
+    const ids = await page.locator("main > section[id]").evaluateAll((els) => els.map((el) => el.id));
+    expect(ids).toEqual(["inicio", ...sections]);
+    await expect(page.locator("#inicio .hero__planet pre.ascii-planet")).toHaveCount(1);
+    await expect(page.locator("#solucoes .card")).toHaveCount(4);
+    await expect(page.locator("#processo ol > li")).toHaveCount(3);
   });
 
   test("cada link interno leva a uma seção existente", async ({ page }) => {

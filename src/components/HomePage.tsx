@@ -5,6 +5,7 @@ import { Hero } from "@/components/Hero";
 import { InteractiveBackground } from "@/components/InteractiveBackground";
 import { ItemGrid } from "@/components/ItemGrid";
 import { MotionToggle } from "@/components/MotionToggle";
+import { ProcessSteps } from "@/components/ProcessSteps";
 import { PreviewNotice } from "@/components/PreviewNotice";
 import { Section } from "@/components/Section";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -17,6 +18,7 @@ export function HomePage({ content, projectsUnavailable = false }: { content: Si
   const sections = getSections(content);
   const indexOf = (id: string) => sections.findIndex((s) => s.id === id) + 1;
   const hasSolutions = content.solutions.items.length > 0;
+  const hasProcess = content.process.steps.length > 0;
   const hasProjects = content.projects.items.length > 0;
   const hasContact = content.contact.channels.length > 0;
 
@@ -46,6 +48,11 @@ export function HomePage({ content, projectsUnavailable = false }: { content: Si
             lead={content.solutions.lead}
           >
             <ItemGrid items={content.solutions.items} />
+          </Section>
+        ) : null}
+        {hasProcess ? (
+          <Section id="processo" index={indexOf("processo")} title={content.process.title} lead={content.process.lead}>
+            <ProcessSteps steps={content.process.steps} />
           </Section>
         ) : null}
         {hasProjects ? (

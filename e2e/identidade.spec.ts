@@ -15,9 +15,11 @@ function contrast(fg: string, bg: string) {
 }
 
 test.describe("identidade", () => {
-  test("símbolo no cabeçalho, na abertura e no rodapé, com proporção preservada", async ({ page }) => {
+  test("símbolo só no cabeçalho e no rodapé, com proporção preservada", async ({ page }) => {
     await page.goto("/");
-    for (const selector of [".site-header__logo", ".hero__symbol", ".site-footer__logo"]) {
+    // A abertura não repete a logo no centro: lá fica o planeta.
+    await expect(page.locator(".hero__symbol, #inicio img, #inicio svg")).toHaveCount(0);
+    for (const selector of [".site-header__logo", ".site-footer__logo"]) {
       const logo = page.locator(selector);
       await expect(logo).toBeVisible();
       const box = (await logo.boundingBox())!;

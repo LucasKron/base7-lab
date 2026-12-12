@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { STATIC_FRAME } from "../src/lib/asciiPlanet";
 
 const varOf = (page: Page, name: string) =>
   page.locator(".bg").evaluate((el, n) => parseFloat(getComputedStyle(el).getPropertyValue(n)), name);
@@ -18,16 +19,18 @@ const luminance = (v: number) => {
  * fundo atrás dele (rede, luz e tudo mais), capturado com o texto escondido.
  */
 async function worstContrasts(page: Page, selectors: string[]) {
-  const targets = [];
-  for (const sel of selectors) {
-    const el = page.locator(sel).first();
-    const fg = await el.evaluate((e) => getComputedStyle(e).color.match(/[\d.]+/g)!.slice(0, 3).map(Number));
-    targets.push({ sel, fg, box: (await el.boundingBox())! });
-  }
-  await page.addStyleTag({ content: "*{color:transparent!important;text-shadow:none!important;transition:none!important}" });
   const result: Record<string, number> = {};
-  for (const { sel, fg, box } of targets) {
+  for (const sel of selectors) {
+    // Cada texto é medido onde a pessoa o vê: dentro da tela.
+    const el = page.locator(sel).first();
+    await el.scrollIntoViewIfNeeded();
+    const fg = await el.evaluate((e) => getComputedStyle(e).color.match(/[\d.]+/g)!.slice(0, 3).map(Number));
+    const box = (await el.boundingBox())!;
+    const hide = await page.addStyleTag({
+      content: "*{color:transparent!important;text-shadow:none!important;transition:none!important}",
+    });
     const png = await page.screenshot({ clip: box });
+    await hide.evaluate((node) => node.parentNode?.removeChild(node));
     const peak = await page.evaluate(async (b64) => {
       const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
       const img = await createImageBitmap(blob);
@@ -70,16 +73,15 @@ async function expectAsciiStill(page: Page) {
   }
 }
 
-const figureArt = (page: Page) => page.locator("pre.ascii-figure").getAttribute("data-art");
+const planetArt = (page: Page) => page.locator("pre.ascii-planet").getAttribute("data-art");
 
-/** Figura ASCII congelada: estado estático e o mesmo desenho depois de um tempo. */
-async function expectFigureFrozen(page: Page) {
-  const figure = page.locator("pre.ascii-figure");
-  await expect(figure).toHaveAttribute("data-state", "static");
-  const before = await figureArt(page);
+/** Planeta parado no primeiro quadro: estado estático e o mesmo desenho depois de um tempo. */
+async function expectPlanetFrozen(page: Page) {
+  const planet = page.locator("pre.ascii-planet");
+  await expect(planet).toHaveAttribute("data-state", "static");
+  expect(await planetArt(page)).toBe(STATIC_FRAME);
   await page.waitForTimeout(800);
-  expect(await figureArt(page)).toBe(before);
-  expect(before!.replace(/\s/g, "").length).toBeGreaterThan(80);
+  expect(await planetArt(page)).toBe(STATIC_FRAME);
 }
 
 /** Simula a aba oculta/visível (document.hidden + visibilitychange). */
@@ -88,8 +90,6 @@ const hideTab = (page: Page, hidden: boolean) =>
     Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
     document.dispatchEvent(new Event("visibilitychange"));
   }, hidden);
-
-const filledCells = (art: string) => [...art].map((c) => c !== " " && c !== "\n" && c !== ".");
 
 test.describe("fundo: rede de pontos e ASCII", () => {
   test("é decorativo: fora da acessibilidade e não bloqueia cliques nem toques", async ({ page }) => {
@@ -102,7 +102,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
     });
     expect(hit).toBe("conteúdo");
     const pe = await page.evaluate(() =>
-      [".bg", ".bg__canvas", ".ascii", ".ascii-figure"].map(
+      [".bg", ".bg__canvas", ".ascii", ".ascii-planet"].map(
         (s) => getComputedStyle(document.querySelector(s)!).pointerEvents,
       ),
     );
@@ -167,7 +167,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
         .toBeGreaterThan(0);
       const anim = await page.locator("pre.ascii").first().evaluate((el) => getComputedStyle(el).animationName);
       expect(anim).toBe("none");
-      await expectFigureFrozen(page);
+      await expectPlanetFrozen(page);
     }
 
     test("pelo teclado: foco visível, pausa, continua pausado ao rolar e voltar à aba, e reativa", async ({
@@ -256,52 +256,130 @@ test.describe("fundo: rede de pontos e ASCII", () => {
     });
   });
 
-  test.describe("figura ASCII animada da abertura", () => {
-    test("aparece já na abertura, ao lado da logo, sem cobrir textos nem controles", async ({ page }) => {
+  test.describe("planeta ASCII da abertura", () => {
+    const overlap = (a: Box, b: Box) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    type Box = { x: number; y: number; width: number; height: number };
+
+    /** Leva o planeta ao meio da tela (ele fica logo abaixo do texto da abertura). */
+    const showPlanet = (page: Page) =>
+      page.locator("pre.ascii-planet").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    /** Largura do disco do planeta em px: 37 linhas de altura = 37 em. */
+    const discWidth = (page: Page) =>
+      page.locator("pre.ascii-planet").evaluate((el) => 37 * parseFloat(getComputedStyle(el).fontSize));
+
+    test("abertura sem a logo no centro: a marca fica só no cabeçalho e no rodapé", async ({ page }) => {
       await page.goto("/");
-      const figure = page.locator("pre.ascii-figure");
-      await expect(figure).toHaveAttribute("data-state", "animated");
+      await expect(page.locator(".hero__symbol, .hero__mark, #inicio img, #inicio svg")).toHaveCount(0);
+      await expect(page.locator(".site-header__logo")).toBeVisible();
+      await expect(page.locator(".site-footer__logo")).toHaveCount(1);
+    });
+
+    test("faixa própria, centralizada, com espaço em volta e sem cobrir textos nem controles", async ({ page, isMobile }) => {
+      await page.goto("/");
+      const planet = page.locator("pre.ascii-planet");
+      await expect(planet).toHaveAttribute("data-state", "animated");
       const vp = page.viewportSize()!;
-      const box = (await figure.boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(0);
+      const band = page.locator(".hero__planet");
+      const bandBox = (await band.boundingBox())!;
+      // Faixa de largura total, depois do texto da abertura.
+      expect(Math.abs(bandBox.width - vp.width)).toBeLessThanOrEqual(1);
+      const lead = (await page.locator(".hero__lead").boundingBox())!;
+      expect(bandBox.y).toBeGreaterThanOrEqual(lead.y + lead.height);
+      // Espaço generoso acima e abaixo do desenho.
+      const pad = await band.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)];
+      });
+      for (const p of pad) expect(p).toBeGreaterThanOrEqual(48);
+
+      await showPlanet(page);
+      const box = (await planet.boundingBox())!;
+      // Centralizado na horizontal.
+      expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThanOrEqual(2);
+      // Inteiro na altura da tela, abaixo do cabeçalho fixo.
+      const header = (await page.locator(".site-header").boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
       expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
-      expect(box.width).toBeGreaterThan(150);
-      const logo = (await page.locator(".hero__symbol").boundingBox())!;
-      const hit = (a: typeof box, b: typeof box) =>
-        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-      expect(hit(box, logo)).toBe(false);
-      // Sem rolagem horizontal por causa da figura.
+      // Destaque: no desktop o desenho inteiro cabe e é grande; no celular o
+      // disco ocupa quase a largura toda (só o céu das laterais fica de fora).
+      const disc = await discWidth(page);
+      if (isMobile) {
+        expect(disc).toBeGreaterThan(vp.width * 0.8);
+        expect(disc).toBeLessThanOrEqual(vp.width);
+      } else {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+        expect(box.width).toBeGreaterThan(640);
+        expect(box.height).toBeGreaterThan(440);
+      }
+      for (const sel of ["h1", ".hero__lead", ".hero .button"]) {
+        const other = (await page.locator(sel).first().boundingBox())!;
+        expect(overlap(box, other), sel).toBe(false);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       // Tamanho estável enquanto os caracteres mudam.
       await page.waitForTimeout(1500);
-      expect(await figure.boundingBox()).toEqual(box);
+      expect(await planet.boundingBox()).toEqual(box);
     });
 
-    test("os caracteres e a disposição mudam entre dois instantes", async ({ page }) => {
+    test("em 320 px o disco inteiro cabe, segue legível e não há rolagem lateral", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
       await page.goto("/");
-      const figure = page.locator("pre.ascii-figure");
-      await expect(figure).toHaveAttribute("data-state", "animated");
-      await expect(figure).toHaveAttribute("data-frames", /\d+/);
-      const a = (await figureArt(page))!;
-      await page.waitForTimeout(700);
-      const b = (await figureArt(page))!;
-      const changedChars = [...a].filter((ch, i) => ch !== b[i]).length;
-      expect(changedChars).toBeGreaterThan(20);
-      // Fase seguinte: a figura muda de forma (outras células ocupadas).
-      await expect(figure).toHaveAttribute("data-phase", "heptagrama", { timeout: 9_000 });
-      const c = (await figureArt(page))!;
-      const fa = filledCells(a);
-      const moved = filledCells(c).filter((on, i) => on !== fa[i]).length;
-      expect(moved).toBeGreaterThan(100);
+      const planet = page.locator("pre.ascii-planet");
+      await expect(planet).toBeVisible();
+      await showPlanet(page);
+      const fontSize = await planet.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(fontSize).toBeGreaterThanOrEqual(7.5);
+      const disc = await discWidth(page);
+      expect(disc).toBeGreaterThan(250);
+      expect(disc).toBeLessThanOrEqual(320);
+      const box = (await planet.boundingBox())!;
+      expect(Math.abs(box.x + box.width / 2 - 160)).toBeLessThanOrEqual(2);
+      expect(box.height).toBeLessThanOrEqual(640);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+    test("blocos e pontos têm a mesma largura dos outros caracteres (grade não entorta)", async ({ page }) => {
+      await page.goto("/");
+      const widths = await page.locator("pre.ascii-planet").evaluate((pre) => {
+        const probe = document.createElement("span");
+        const cs = getComputedStyle(pre);
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font-family:${cs.fontFamily};font-size:${cs.fontSize};letter-spacing:0`;
+        pre.parentElement!.appendChild(probe);
+        const out: Record<string, number> = {};
+        for (const ch of ["0", "█", "▓", "▒", "░", "·", ".", "+", " "]) {
+          probe.textContent = ch.repeat(40);
+          out[ch] = probe.getBoundingClientRect().width;
+        }
+        probe.remove();
+        return out;
+      });
+      console.log("largura de 40 caracteres:", JSON.stringify(widths));
+      for (const [ch, w] of Object.entries(widths)) expect(Math.abs(w - widths["0"]), ch).toBeLessThanOrEqual(widths["0"] * 0.02);
+    });
+
+    test("gira: a superfície muda entre dois instantes e o contorno fica no lugar", async ({ page }) => {
+      await page.goto("/");
+      await showPlanet(page);
+      const planet = page.locator("pre.ascii-planet");
+      await expect(planet).toHaveAttribute("data-state", "animated");
+      await expect(planet).toHaveAttribute("data-frames", /\d+/);
+      const a = (await planetArt(page))!;
+      await page.waitForTimeout(1200);
+      const b = (await planetArt(page))!;
+      expect([...a].filter((ch, i) => ch !== b[i]).length).toBeGreaterThan(60);
+      const rows = (art: string) => art.split("\n").map((r) => r.length);
+      expect(rows(b)).toEqual(rows(STATIC_FRAME));
     });
 
     test("leve: no máximo ~12 quadros por segundo e para com a aba oculta", async ({ page }) => {
       await page.goto("/");
-      const figure = page.locator("pre.ascii-figure");
-      await expect(figure).toHaveAttribute("data-frames", /\d+/);
-      const frames = async () => Number(await figure.getAttribute("data-frames"));
+      await showPlanet(page);
+      const planet = page.locator("pre.ascii-planet");
+      await expect(planet).toHaveAttribute("data-frames", /\d+/);
+      const frames = async () => Number(await planet.getAttribute("data-frames"));
       const f0 = await frames();
       await page.waitForTimeout(2000);
       const perSecond = ((await frames()) - f0) / 2;
@@ -314,25 +392,68 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       await hideTab(page, false);
       await expect.poll(frames).toBeGreaterThan(f1);
     });
+
+    test("fora da tela para de desenhar", async ({ page }) => {
+      await page.goto("/");
+      await showPlanet(page);
+      const planet = page.locator("pre.ascii-planet");
+      await expect(planet).toHaveAttribute("data-frames", /\d+/);
+      const frames = async () => Number(await planet.getAttribute("data-frames"));
+      // Rola até o fim da página: o planeta sai da tela.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(() => planet.evaluate((el) => el.getBoundingClientRect().bottom < 0)).toBe(true);
+      await page.waitForTimeout(400);
+      const f1 = await frames();
+      await page.waitForTimeout(800);
+      expect(await frames()).toBe(f1);
+      await showPlanet(page);
+      await expect.poll(frames).toBeGreaterThan(f1);
+    });
+
+    test("CPU 4× mais lenta: o planeta girando não gera tarefas longas", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "medição via CDP no Chromium");
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await page.goto("/", { waitUntil: "networkidle" });
+      await showPlanet(page);
+      const planet = page.locator("pre.ascii-planet");
+      await expect(planet).toHaveAttribute("data-frames", /\d+/);
+      await page.waitForTimeout(1000);
+      const f0 = Number(await planet.getAttribute("data-frames"));
+      await page.evaluate(() => {
+        const w = window as unknown as { __long: number[] };
+        w.__long = [];
+        new PerformanceObserver((list) => list.getEntries().forEach((e) => w.__long.push(e.duration))).observe({
+          type: "longtask",
+        });
+      });
+      await page.waitForTimeout(4000);
+      const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long);
+      const perSecond = (Number(await planet.getAttribute("data-frames")) - f0) / 4;
+      console.log("planeta (CPU 4×):", JSON.stringify({ long, perSecond }));
+      expect(long).toEqual([]);
+      expect(perSecond).toBeGreaterThan(6);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    });
   });
 
   test("ASCII em mais de uma área, sem cruzar o texto", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("pre.ascii:visible")).toHaveCount(2);
-    await expect(page.locator("pre.ascii-figure")).toBeVisible();
-    for (const el of await page.locator("pre.ascii, pre.ascii-figure").all()) {
+    await expect(page.locator("pre.ascii-planet")).toBeVisible();
+    for (const el of await page.locator("pre.ascii, pre.ascii-planet").all()) {
       await expect(el.locator("xpath=ancestor-or-self::*[@aria-hidden='true']").first()).toBeAttached();
     }
     const overlaps = await page.evaluate((textSel) => {
       const boxes = (sel: string) =>
         Array.from(document.querySelectorAll<HTMLElement>(sel))
-          .filter((el) => !el.closest(".bg, .ascii, .ascii-figure, [popover]:not(:popover-open)") && el.offsetParent !== null)
+          .filter((el) => !el.closest(".bg, .ascii, .ascii-planet, [popover]:not(:popover-open)") && el.offsetParent !== null)
           .map((el) => ({ el, r: el.getBoundingClientRect() }))
           .filter(({ r }) => r.width > 0 && r.height > 0);
       const hit = (a: DOMRect, b: DOMRect) =>
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       const out: string[] = [];
-      for (const art of boxes("pre.ascii, pre.ascii-figure"))
+      for (const art of boxes("pre.ascii, pre.ascii-planet"))
         for (const t of boxes(textSel))
           if (hit(art.r, t.r)) out.push(`${art.el.className} × ${t.el.tagName}.${t.el.className}`);
       return out;
@@ -420,7 +541,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       expect(await varOf(page, "--bg-y")).toBeCloseTo(28, 1);
       const anim = await page.locator("pre.ascii").first().evaluate((el) => getComputedStyle(el).animationName);
       expect(anim).toBe("none");
-      await expectFigureFrozen(page);
+      await expectPlanetFrozen(page);
       // Nada se move sozinho, então o botão de pausa não aparece.
       await expect(page.locator(".motion-toggle")).toBeHidden();
     });
@@ -440,11 +561,9 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       expect(await page.locator(".bg__static path").count()).toBeGreaterThan(1);
       expect(Number(await page.locator(".bg__static").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0);
       await expect(page.locator("pre.ascii:visible")).toHaveCount(2);
-      // A figura da abertura já vem desenhada (composição estática).
-      const figure = page.locator("pre.ascii-figure");
-      await expect(figure).toBeVisible();
-      await expect(figure).toHaveAttribute("data-state", "static");
-      expect((await figure.getAttribute("data-art"))!.replace(/\s/g, "").length).toBeGreaterThan(80);
+      // O planeta já vem desenhado no primeiro quadro e não gira.
+      await expect(page.locator("pre.ascii-planet")).toBeVisible();
+      await expectPlanetFrozen(page);
       // Sem JavaScript não há animação nem como pausar: o botão fica oculto.
       await expect(page.locator(".motion-toggle")).toBeHidden();
       await expectAsciiStill(page);
@@ -462,6 +581,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-motion-live", /.*/);
     await expect(page.locator(".motion-toggle")).toBeHidden();
     await expectAsciiStill(page);
+    await expectPlanetFrozen(page);
   });
 
   test("com movimento ativo o ASCII respira; pausado, para", async ({ page, isMobile }) => {

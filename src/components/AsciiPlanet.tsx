@@ -1,20 +1,20 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { FPS, renderFrame, STATIC_FRAME } from "@/lib/asciiFigure";
+import { FPS, renderFrame, STATIC_FRAME } from "@/lib/asciiPlanet";
 import { isMotionPaused, subscribeMotionPaused } from "@/lib/motionPreference";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /**
- * Figura ASCII animada da abertura (símbolo B7 ⇄ rede de 7 pontos).
- * Decorativa: o desenho é conteúdo gerado por CSS (data-art), fora dos
+ * Planeta ASCII girando na abertura (tema distópico, monocromático).
+ * Decorativo: o desenho é conteúdo gerado por CSS (data-art), fora dos
  * leitores de tela e da seleção, sem capturar toques, com tamanho fixo.
  * Só anima quando o botão de pausa existe (há matchMedia e não há movimento
- * reduzido) e a pessoa não pausou; senão mostra a composição estática.
+ * reduzido) e a pessoa não pausou; senão mostra o primeiro quadro, parado.
  * Fora da tela ou com a aba oculta, para de desenhar.
  */
-export function AsciiFigure({ className }: { className?: string }) {
+export function AsciiPlanet({ className }: { className?: string }) {
   const ref = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
@@ -34,9 +34,7 @@ export function AsciiFigure({ className }: { className?: string }) {
       const step = Math.floor(t * FPS);
       if (step === lastStep) return;
       lastStep = step;
-      const frame = renderFrame(t);
-      el.dataset.art = frame.text;
-      el.dataset.phase = frame.phase;
+      el.dataset.art = renderFrame(t);
       el.dataset.frames = String(++frames);
     };
 
@@ -53,7 +51,6 @@ export function AsciiFigure({ className }: { className?: string }) {
         origin = 0;
         lastStep = -1;
         el.dataset.art = STATIC_FRAME;
-        el.dataset.phase = "simbolo";
         return;
       }
       const shown = visible && !document.hidden;
@@ -87,11 +84,10 @@ export function AsciiFigure({ className }: { className?: string }) {
   return (
     <pre
       ref={ref}
-      className={["ascii-figure", className].filter(Boolean).join(" ")}
+      className={["ascii-planet", className].filter(Boolean).join(" ")}
       aria-hidden="true"
       data-art={STATIC_FRAME}
       data-state="static"
-      data-phase="simbolo"
     />
   );
 }
