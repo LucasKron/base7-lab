@@ -2,8 +2,11 @@
  * Fonte única dos textos e dados institucionais.
  *
  * Redação PROPOSTA pela equipe (autorizada pelo usuário), em revisão pelo CMO.
- * Abertura (título, apoio e CTA) e texto da seção Sobre: aprovados pelo CMO
- * para a prévia (aprovação editorial, não de publicação).
+ * Título e CTA da abertura: aprovados pelo CMO para a prévia (aprovação
+ * editorial, não de publicação). Atuação confirmada pelo usuário via CMO:
+ * a Base7 desenvolve sistemas, sites, softwares e automações. O texto de
+ * apoio da abertura, o texto do Sobre e a descrição para buscadores que a
+ * citam estão em revisão editorial (CTO/CMO).
  * Regra: só entram fatos aprovados. Serviços, diferenciais, projetos e canais
  * ficam vazios até a validação; a página esconde o que estiver vazio.
  * Enquanto `isPlaceholder` for `true`, a página mostra o aviso de prévia
@@ -48,7 +51,7 @@ export const site: SiteContent = {
   meta: {
     title: "Base7 · A base para o que vem a seguir",
     description:
-      "Clareza para decidir, precisão para construir e visão para avançar. Conheça a Base7.",
+      "A Base7 desenvolve sistemas, sites, softwares e automações para transformar ideias em soluções digitais.",
     locale: "pt_BR",
     url: null,
     image: { path: "/og.png", width: 1200, height: 630, alt: "Símbolo da Base7 em branco sobre fundo preto" },
@@ -56,12 +59,12 @@ export const site: SiteContent = {
   hero: {
     eyebrow: "Base7",
     title: "A base para o que vem a seguir.",
-    lead: "Clareza para decidir, precisão para construir e visão para avançar. Este é o ponto de partida da Base7.",
+    lead: "A Base7 desenvolve sistemas, sites, softwares e automações para transformar ideias em soluções digitais.",
     cta: { label: "Conheça a Base7", href: "#sobre" },
   },
   about: {
     title: "Fundamentos antes de tudo.",
-    lead: "Toda construção duradoura começa por uma base bem definida. Menos ruído, mais intenção e um olhar voltado ao próximo passo.",
+    lead: "Desenvolvemos sistemas, sites, softwares e automações. Da presença na web aos processos do dia a dia, criamos soluções digitais pensadas para o próximo passo.",
     highlights: [],
   },
   solutions: {
