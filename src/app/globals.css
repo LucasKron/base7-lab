@@ -726,14 +726,13 @@ section[id] {
   content: attr(data-art);
 }
 
+/* Só "respira" com sinal explícito de movimento ativo (data-motion-live, posto
+   pelo InteractiveBackground). Sem JavaScript ou com scripts bloqueados o botão
+   de pausa nem aparece, então nada pode se mover sozinho; com pausa ou movimento
+   reduzido o sinal também sai. A media query fica como garantia extra. */
 @media (prefers-reduced-motion: no-preference) {
-  .ascii {
+  :root[data-motion-live]:not([data-motion-paused]) .ascii {
     animation: ascii-breathe 7s ease-in-out infinite alternate;
-  }
-
-  /* Movimento pausado pela pessoa (MotionToggle). */
-  :root[data-motion-paused] .ascii {
-    animation: none;
   }
 }
 

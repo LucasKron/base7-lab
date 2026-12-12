@@ -56,6 +56,20 @@ async function waitLive(page: Page) {
   await expect(page.locator(".bg")).toHaveAttribute("data-network", "live", { timeout: 10_000 });
 }
 
+/** Nome da animação CSS dos desenhos ASCII de transição. */
+const asciiAnimation = (page: Page) =>
+  page.locator("pre.ascii").first().evaluate((el) => getComputedStyle(el).animationName);
+
+/** Desenhos de transição parados: sem animação CSS e com opacidade plena. */
+async function expectAsciiStill(page: Page) {
+  const all = page.locator("pre.ascii");
+  expect(await all.count()).toBeGreaterThan(0);
+  for (const el of await all.all()) {
+    expect(await el.evaluate((n) => getComputedStyle(n).animationName)).toBe("none");
+    expect(await el.evaluate((n) => getComputedStyle(n).opacity)).toBe("1");
+  }
+}
+
 const figureArt = (page: Page) => page.locator("pre.ascii-figure").getAttribute("data-art");
 
 /** Figura ASCII congelada: estado estático e o mesmo desenho depois de um tempo. */
@@ -433,7 +447,33 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       expect((await figure.getAttribute("data-art"))!.replace(/\s/g, "").length).toBeGreaterThan(80);
       // Sem JavaScript não há animação nem como pausar: o botão fica oculto.
       await expect(page.locator(".motion-toggle")).toBeHidden();
+      await expectAsciiStill(page);
     });
+  });
+
+  test("scripts da página bloqueados: o ASCII não anima e não há botão de pausa", async ({ page }) => {
+    let blocked = 0;
+    await page.route("**/_next/static/**/*.js", (route) => {
+      blocked += 1;
+      return route.abort();
+    });
+    await page.goto("/", { waitUntil: "load" });
+    expect(blocked).toBeGreaterThan(0);
+    await expect(page.locator("html")).not.toHaveAttribute("data-motion-live", /.*/);
+    await expect(page.locator(".motion-toggle")).toBeHidden();
+    await expectAsciiStill(page);
+  });
+
+  test("com movimento ativo o ASCII respira; pausado, para", async ({ page, isMobile }) => {
+    await page.goto("/");
+    await waitLive(page);
+    await expect(page.locator("html")).toHaveAttribute("data-motion-live", "");
+    expect(await asciiAnimation(page)).toBe("ascii-breathe");
+    const pause = page.getByRole("button", { name: "Pausar animação do fundo" });
+    if (isMobile) await pause.tap();
+    else await pause.click();
+    await expect(page.locator("html")).not.toHaveAttribute("data-motion-live", /.*/);
+    await expectAsciiStill(page);
   });
 
   test("se o Canvas falhar, fica a versão estática", async ({ page }) => {
