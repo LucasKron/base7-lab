@@ -40,10 +40,28 @@ describe("conteúdo", () => {
     expect(site.meta.url).toBeNull();
   });
 
-  it("usa a redação aprovada pelo CMO para a seção Sobre", () => {
-    expect(site.about.lead).toBe(
-      "Toda construção duradoura começa por uma base bem definida. Menos ruído, mais intenção e um olhar voltado ao próximo passo.",
+  it("mantém o título da abertura aprovado", () => {
+    expect(site.hero.title).toBe("A base para o que vem a seguir.");
+  });
+
+  it("apresenta a atuação confirmada logo abaixo do título e no Sobre (em revisão editorial)", () => {
+    expect(site.hero.lead).toBe(
+      "A Base7 desenvolve sistemas, sites, softwares e automações para transformar ideias em soluções digitais.",
     );
+    expect(site.about.lead).toBe(
+      "Desenvolvemos sistemas, sites, softwares e automações. Da presença na web aos processos do dia a dia, criamos soluções digitais pensadas para o próximo passo.",
+    );
+  });
+
+  it("a descrição para buscadores cita a atuação confirmada, sem passar de 160 caracteres", () => {
+    const { description } = site.meta;
+    for (const service of ["sistemas", "sites", "softwares", "automações"]) expect(description).toContain(service);
+    expect(description.length).toBeLessThanOrEqual(160);
+  });
+
+  it("não cita clientes, resultados, números ou contatos não confirmados", () => {
+    const text = JSON.stringify(site);
+    expect(text).not.toMatch(/clientes?\b|cases?\b|resultados?|\d+\s*(%|anos|projetos)|@|https?:\/\/|whats/i);
   });
 
   it("não promete canais nem disponibilidade em breve", () => {
