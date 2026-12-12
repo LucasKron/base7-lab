@@ -48,9 +48,25 @@ async function findFile(root, target) {
   } catch {
     if (!extname(path)) path += ".html";
   }
-  // Links simbólicos não podem levar para fora da pasta exportada.
-  const real = await realpath(path);
-  return isInside(root, real) ? real : null;
+  return containedFile(root, path);
+}
+
+/**
+ * Caminho real de `path` se ele existir e ficar dentro de `root`; senão `null`.
+ * Links simbólicos não podem levar para fora da pasta exportada.
+ */
+export async function containedFile(root, path) {
+  const real = await realpath(path).catch(() => null);
+  return real && isInside(root, real) ? real : null;
+}
+
+/** Corpo da resposta 404: a página `404.html` da pasta, ou texto padrão se ela não estiver disponível lá dentro. */
+export async function notFoundResponse(root) {
+  const page = await containedFile(root, join(root, "404.html"));
+  const body = page && (await readFile(page).catch(() => null));
+  return body
+    ? { type: types[".html"], body }
+    : { type: "text/plain; charset=utf-8", body: "Not found" };
 }
 
 export function createPreviewServer(rootDir) {
@@ -58,8 +74,8 @@ export function createPreviewServer(rootDir) {
   const realRootPromise = realpath(root);
 
   const notFound = async (res, realRoot) => {
-    const body = await readFile(join(realRoot, "404.html")).catch(() => "Not found");
-    res.writeHead(404, { "content-type": types[".html"] });
+    const { type, body } = await notFoundResponse(realRoot);
+    res.writeHead(404, { "content-type": type });
     res.end(body);
   };
 
