@@ -460,3 +460,68 @@ section[id] {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Fundo decorativo: preto, branco e cinzas sutis.
+   Valores padrão = versão estática (sem JavaScript ou com movimento reduzido). */
+.bg {
+  --bg-x: 70%;
+  --bg-y: 28%;
+  --bg-dx: 0px;
+  --bg-dy: 0px;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.bg > div {
+  position: absolute;
+  inset: 0;
+}
+
+/* Base: dois focos de luz fixos, bem discretos. */
+.bg__base {
+  background:
+    radial-gradient(60rem 40rem at 78% 12%, rgb(255 255 255 / 0.07), transparent 70%),
+    radial-gradient(48rem 36rem at 8% 92%, rgb(255 255 255 / 0.035), transparent 70%);
+}
+
+/* Profundidade: grade fina que se desloca levemente em sentido oposto à luz. */
+.bg__grid {
+  inset: -2rem;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 4.5rem 4.5rem;
+  transform: translate3d(var(--bg-dx), var(--bg-dy), 0);
+  will-change: transform;
+}
+
+/* Luz que acompanha o ponteiro (ou a rolagem, no toque). */
+.bg__light {
+  background: radial-gradient(
+    32rem circle at var(--bg-x) var(--bg-y),
+    rgb(255 255 255 / 0.09),
+    rgb(255 255 255 / 0.03) 40%,
+    transparent 70%
+  );
+}
+
+.bg__vignette {
+  background: radial-gradient(ellipse 75% 65% at 50% 35%, transparent 25%, rgb(0 0 0 / 0.92) 80%);
+}
+
+.bg[data-mode="static"] .bg__grid {
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg {
+    --bg-x: 70% !important;
+    --bg-y: 28% !important;
+    --bg-dx: 0px !important;
+    --bg-dy: 0px !important;
+  }
+}

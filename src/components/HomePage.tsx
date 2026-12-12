@@ -1,5 +1,6 @@
 import { ContactChannels } from "@/components/Contact";
 import { Hero } from "@/components/Hero";
+import { InteractiveBackground } from "@/components/InteractiveBackground";
 import { ItemGrid } from "@/components/ItemGrid";
 import { PreviewNotice } from "@/components/PreviewNotice";
 import { Section } from "@/components/Section";
@@ -15,6 +16,7 @@ export function HomePage({ content }: { content: SiteContent }) {
 
   return (
     <>
+      <InteractiveBackground />
       <a className="skip-link" href="#conteudo">
         Pular para o conteúdo
       </a>
