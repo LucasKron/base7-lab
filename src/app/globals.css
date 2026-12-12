@@ -391,7 +391,6 @@ section[id] {
 
 .hero__symbol {
   position: relative;
-  height: clamp(6rem, 22vw, 9rem);
   width: auto;
   filter: drop-shadow(0 0 2.5rem rgb(255 255 255 / 0.12));
 }
@@ -406,10 +405,6 @@ section[id] {
     order: 0;
   }
 
-  /* Menor que antes para a figura ASCII caber abaixo, ainda na primeira tela. */
-  .hero__symbol {
-    height: clamp(10rem, 18vw, 15rem);
-  }
 }
 
 .hero__eyebrow,
@@ -747,45 +742,53 @@ section[id] {
 }
 
 /*
- * Figura ASCII animada da abertura (AsciiFigure): área própria ao lado da
- * logo, com tamanho fixo em caracteres (34 × 16) para nada se mexer em volta.
- * No celular fica à direita da logo; em telas largas, abaixo dela.
+ * Planeta ASCII da abertura (AsciiPlanet): bloco de destaque com tamanho fixo
+ * em caracteres (56 × 28) para nada se mexer em volta. A letra acompanha a
+ * largura da área da marca (unidade cqi), então o planeta inteiro cabe em
+ * qualquer tela, de 320 px ao desktop. No celular vem antes do texto, logo
+ * abaixo da logo; em telas largas ocupa a coluna da direita.
  */
 .hero__mark {
+  flex-direction: column;
   align-items: center;
-  gap: 1.25rem;
+  gap: 1rem;
+  container-type: inline-size;
 }
 
-.ascii-figure {
+.hero__symbol {
+  height: clamp(4rem, 16vw, 6rem);
+}
+
+.ascii-planet {
   position: relative;
   flex: none;
-  width: 34ch;
-  height: calc(16 * 1.1em);
+  width: 56ch;
+  height: 28em;
   margin: 0;
   overflow: hidden;
   contain: strict;
-  color: rgb(255 255 255 / 0.7);
+  color: rgb(255 255 255 / 0.78);
   font-family: var(--font-mono);
-  font-size: clamp(0.5rem, 2.55vw, 0.625rem);
-  line-height: 1.1;
+  font-size: 0.5rem;
+  font-size: min(0.8125rem, calc(100cqi / 34));
+  line-height: 1;
   letter-spacing: 0;
   white-space: pre;
   pointer-events: none;
   user-select: none;
 }
 
-.ascii-figure::before {
+.ascii-planet::before {
   content: attr(data-art);
 }
 
 @media (min-width: 56rem) {
   .hero__mark {
-    flex-direction: column;
-    gap: 2rem;
+    gap: 1.5rem;
   }
 
-  .ascii-figure {
-    font-size: 0.75rem;
+  .hero__symbol {
+    height: clamp(5rem, 8vw, 7rem);
   }
 }
 

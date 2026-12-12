@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
-import { STATIC_FRAME } from "@/lib/asciiFigure";
+import { STATIC_FRAME } from "@/lib/asciiPlanet";
 import { resetMotionPreference, setMotionPaused } from "@/lib/motionPreference";
-import { AsciiFigure } from "./AsciiFigure";
+import { AsciiPlanet } from "./AsciiPlanet";
 
 type Raf = (t: number) => void;
 let queue: Raf[] = [];
@@ -44,18 +44,18 @@ afterEach(() => {
   window.matchMedia = originalMatchMedia;
 });
 
-describe("AsciiFigure", () => {
-  it("é decorativa: fora dos leitores de tela, sem texto selecionável, com a composição estática no HTML", () => {
-    const { container } = render(<AsciiFigure className="extra" />);
+describe("AsciiPlanet", () => {
+  it("é decorativo: fora dos leitores de tela, sem texto selecionável, com o primeiro quadro no HTML", () => {
+    const { container } = render(<AsciiPlanet className="extra" />);
     const pre = container.querySelector("pre")!;
     expect(pre).toHaveAttribute("aria-hidden", "true");
-    expect(pre).toHaveClass("ascii-figure", "extra");
+    expect(pre).toHaveClass("ascii-planet", "extra");
     expect(pre.textContent).toBe("");
     expect(pre.querySelector("a, button, input, [tabindex]")).toBeNull();
   });
 
   it("anima: os caracteres mudam entre dois instantes", () => {
-    const { container } = render(<AsciiFigure />);
+    const { container } = render(<AsciiPlanet />);
     const pre = container.querySelector("pre")!;
     expect(pre).toHaveAttribute("data-state", "animated");
     tick(1000, 1500);
@@ -66,14 +66,14 @@ describe("AsciiFigure", () => {
   });
 
   it("desenha no máximo um quadro por passo (12 por segundo)", () => {
-    const { container } = render(<AsciiFigure />);
+    const { container } = render(<AsciiPlanet />);
     const pre = container.querySelector("pre")!;
     tick(1000, 1010, 1020, 1030, 1040);
     expect(pre.dataset.frames).toBe("1");
   });
 
-  it("pausar congela na composição estática; reativar volta a animar", () => {
-    const { container } = render(<AsciiFigure />);
+  it("pausar congela no primeiro quadro; reativar volta a animar", () => {
+    const { container } = render(<AsciiPlanet />);
     const pre = container.querySelector("pre")!;
     tick(1000, 1800);
     act(() => setMotionPaused(true));
@@ -87,33 +87,33 @@ describe("AsciiFigure", () => {
     expect(pre.dataset.art).not.toBe(STATIC_FRAME);
   });
 
-  it("pausa salva antes de carregar: já começa estática", () => {
+  it("pausa salva antes de carregar: já começa parado", () => {
     setMotionPaused(true);
     resetMotionPreference();
-    const { container } = render(<AsciiFigure />);
+    const { container } = render(<AsciiPlanet />);
     expect(container.querySelector("pre")).toHaveAttribute("data-state", "static");
     expect(queue).toHaveLength(0);
   });
 
-  it("movimento reduzido: composição estática, sem quadros", () => {
+  it("movimento reduzido: primeiro quadro parado, sem quadros", () => {
     mockReduced(true);
-    const { container } = render(<AsciiFigure />);
+    const { container } = render(<AsciiPlanet />);
     const pre = container.querySelector("pre")!;
     expect(pre).toHaveAttribute("data-state", "static");
     expect(pre.dataset.art).toBe(STATIC_FRAME);
     expect(queue).toHaveLength(0);
   });
 
-  it("sem matchMedia (não há botão de pausa): fica estática", () => {
+  it("sem matchMedia (não há botão de pausa): fica parado", () => {
     // @ts-expect-error simulando navegador sem matchMedia
     delete window.matchMedia;
-    const { container } = render(<AsciiFigure />);
+    const { container } = render(<AsciiPlanet />);
     expect(container.querySelector("pre")).toHaveAttribute("data-state", "static");
     expect(queue).toHaveLength(0);
   });
 
   it("com a aba oculta para de desenhar e volta ao reaparecer", () => {
-    render(<AsciiFigure />);
+    render(<AsciiPlanet />);
     expect(queue).toHaveLength(1);
     const setHidden = (h: boolean) => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
@@ -138,7 +138,7 @@ describe("AsciiFigure", () => {
         return { observe, disconnect, unobserve: vi.fn() };
       }),
     );
-    const { container, unmount } = render(<AsciiFigure />);
+    const { container, unmount } = render(<AsciiPlanet />);
     const pre = container.querySelector("pre")!;
     expect(observe).toHaveBeenCalledWith(pre);
     act(() => callback([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver));
