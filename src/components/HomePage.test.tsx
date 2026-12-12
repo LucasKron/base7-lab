@@ -111,14 +111,16 @@ describe("HomePage", () => {
     expect(document.getElementById("conteudo")?.tagName).toBe("MAIN");
   });
 
-  it("fundo: rede estática no HTML, figura ASCII na abertura e desenhos nas transições, sempre decorativos", () => {
+  it("fundo: rede estática no HTML, planeta ASCII na abertura e desenhos nas transições, sempre decorativos", () => {
     const { container } = render(<HomePage content={site} />);
     expect(container.querySelector(".bg .bg__static")).not.toBeNull();
-    const figure = container.querySelector<HTMLElement>("pre.ascii-figure")!;
-    // Figura ao lado da logo oficial, na área da marca (não na coluna do texto).
+    const figure = container.querySelector<HTMLElement>("pre.ascii-planet")!;
+    // Planeta junto da logo oficial, na área da marca (não na coluna do texto);
+    // a figura antiga (símbolo ⇄ heptágono) saiu.
     expect(figure.closest(".hero__mark")).not.toBeNull();
     expect(figure.closest(".hero__text")).toBeNull();
     expect(container.querySelector(".hero__mark .hero__symbol")).not.toBeNull();
+    expect(container.querySelector(".ascii-figure")).toBeNull();
     const art = Array.from(container.querySelectorAll<HTMLElement>("pre.ascii"));
     expect(art.map((el) => el.className)).toEqual(["ascii ascii--transition-a", "ascii ascii--transition-b"]);
     expect(art[0].closest(".ascii-transition")?.previousElementSibling).toHaveAttribute("id", "inicio");

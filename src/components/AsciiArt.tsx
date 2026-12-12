@@ -1,6 +1,6 @@
 /**
  * Pequenos desenhos em ASCII nas transições entre seções (a figura animada
- * da abertura fica em AsciiFigure).
+ * da abertura fica em AsciiPlanet).
  * Decorativos: o desenho é conteúdo gerado por CSS (atributo data-art), não
  * texto da página; fica fora dos leitores de tela, da seleção/cópia e das
  * auditorias de contraste de texto, e não captura toques.
