@@ -68,8 +68,9 @@ describe("HomePage", () => {
     unmount();
     render(<HomePage content={withProjects} />);
     expect(document.getElementById("projetos")).not.toBeNull();
-    const nav = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(nav).getByRole("link", { name: "Projetos" })).toHaveAttribute("href", "#projetos");
+    // O menu é um popover fechado (fora da árvore acessível no jsdom): busca pelo id.
+    const nav = document.getElementById("menu-principal")!;
+    expect(within(nav).getByText("Projetos")).toHaveAttribute("href", "#projetos");
   });
 
   it("o link da marca tem nome acessível", () => {

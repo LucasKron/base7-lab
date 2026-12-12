@@ -211,43 +211,93 @@ ul[role="list"] {
   transform: translateX(-50%);
 }
 
-/* Menu recolhível só com JavaScript disponível, em telas estreitas. */
+/* O menu é um popover nativo do HTML. Por padrão (telas largas e navegadores
+   sem popover) ele é desfeito e vira navegação em linha, sempre visível. */
+.site-header__nav {
+  position: static;
+  inset: auto;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.site-header__close {
+  display: none;
+}
+
+/* Telas estreitas com suporte a popover: botão de menu e painel sobreposto,
+   funcionais desde o HTML, sem esperar o JavaScript da página. */
 @media (max-width: 47.99rem) {
-  .js .site-header__toggle {
-    display: block;
-  }
+  @supports selector(:popover-open) {
+    .site-header__toggle {
+      display: block;
+    }
 
-  .js .site-header__nav {
-    display: none;
-    flex-basis: 100%;
-    padding-bottom: 1rem;
-  }
+    .site-header__nav:not(:popover-open) {
+      display: none;
+    }
 
-  .js .site-header[data-open="true"] .site-header__nav {
-    display: block;
-  }
+    .site-header__nav:popover-open {
+      position: fixed;
+      inset: 0 0 auto;
+      max-height: 100vh;
+      max-height: 100dvh;
+      overflow-y: auto;
+      padding: 0.625rem var(--gutter) 2rem;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-bg);
+    }
 
-  .js .site-header__nav ul {
-    flex-direction: column;
-    gap: 0;
-  }
+    .site-header__nav::backdrop {
+      background: rgb(0 0 0 / 0.6);
+    }
 
-  .js .site-header__nav a {
-    display: block;
-    padding: 0.75rem 0;
-    font-size: 1.125rem;
-    color: var(--color-text);
-    border-bottom: 1px solid var(--color-border);
-  }
+    .site-header__close {
+      display: block;
+      min-height: 2.75rem;
+      margin-left: auto;
+      padding: 0 1.1rem;
+      border: 1px solid var(--color-border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--color-text);
+      font: inherit;
+      font-size: 0.9375rem;
+      cursor: pointer;
+    }
 
-  .site-header[data-open="true"] .site-header__toggle-icon {
-    top: 50%;
-    transform: translateX(-50%) rotate(45deg);
-  }
+    .site-header__nav ul {
+      flex-direction: column;
+      gap: 0;
+      margin-top: 1rem;
+    }
 
-  .site-header[data-open="true"] .site-header__toggle-icon::before {
-    top: 0;
-    transform: translateX(-50%) rotate(-90deg);
+    .site-header__nav a {
+      display: block;
+      padding: 0.75rem 0;
+      font-size: 1.125rem;
+      color: var(--color-text);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .site-header__nav:popover-open {
+        animation: menu-in var(--duration) var(--ease);
+      }
+    }
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
   }
 }
 
