@@ -74,4 +74,15 @@ describe("SiteHeader", () => {
     fireEvent.click(within(nav).getByText("Sobre"));
     expect(hidePopover).not.toHaveBeenCalled();
   });
+
+  it("controles extras ficam no fim da barra, depois da navegação", () => {
+    const { container } = render(
+      <SiteHeader name="Base7" sections={sections}>
+        <button type="button">Extra</button>
+      </SiteHeader>,
+    );
+    const inner = container.querySelector(".site-header__inner")!;
+    expect(inner.lastElementChild).toBe(screen.getByRole("button", { name: "Extra" }));
+    expect(inner.lastElementChild?.previousElementSibling).toBe(getNav());
+  });
 });

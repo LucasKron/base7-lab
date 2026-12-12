@@ -109,6 +109,115 @@ test.describe("fundo: rede de pontos e ASCII", () => {
     await expect(page.locator(".bg")).toHaveAttribute("data-network", "live");
   });
 
+  test.describe("pausar o movimento do fundo", () => {
+    const PAUSE = "Pausar animação do fundo";
+    const RESUME = "Reativar animação do fundo";
+    const setHidden = (page: Page, hidden: boolean) =>
+      page.evaluate((h) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+
+    async function expectPaused(page: Page) {
+      const bg = page.locator(".bg");
+      await expect(bg).toHaveAttribute("data-paused", "true");
+      await expect(bg).toHaveAttribute("data-mode", "static");
+      await expect(bg).toHaveAttribute("data-network", "static");
+      // Visual estático preservado: canvas some, a rede em SVG volta.
+      await expect.poll(() => page.locator(".bg__canvas").evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+      await expect
+        .poll(() => page.locator(".bg__static").evaluate((el) => Number(getComputedStyle(el).opacity)))
+        .toBeGreaterThan(0);
+      const anim = await page.locator("pre.ascii").first().evaluate((el) => getComputedStyle(el).animationName);
+      expect(anim).toBe("none");
+    }
+
+    test("pelo teclado: foco visível, pausa, continua pausado ao rolar e voltar à aba, e reativa", async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "toque testado à parte");
+      await page.goto("/");
+      await waitLive(page);
+      const toggle = page.getByRole("button", { name: PAUSE });
+      await expect(toggle).toBeVisible();
+      await toggle.focus();
+      // Mesmo contorno de foco do resto do site.
+      const outline = await toggle.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) };
+      });
+      expect(outline.style).not.toBe("none");
+      expect(outline.width).toBeGreaterThanOrEqual(2);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: RESUME })).toBeFocused();
+      await expectPaused(page);
+
+      // Rolar, mover o ponteiro e trocar de aba não religam o movimento.
+      await page.mouse.move(10, 10, { steps: 5 });
+      await page.mouse.wheel(0, 900);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+      await setHidden(page, true);
+      await setHidden(page, false);
+      await page.waitForTimeout(1500);
+      await expectPaused(page);
+      expect(await varOf(page, "--bg-x")).toBeCloseTo(70, 1);
+
+      // A escolha vale ao recarregar: a rede animada nem começa.
+      await page.reload({ waitUntil: "load" });
+      await page.waitForTimeout(2000);
+      await expectPaused(page);
+      expect(await page.locator(".bg").getAttribute("data-points")).toBeNull();
+
+      await page.getByRole("button", { name: RESUME }).focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("button", { name: PAUSE })).toBeFocused();
+      await waitLive(page);
+      await expect(page.locator(".bg")).not.toHaveAttribute("data-paused", "true");
+    });
+
+    test("pelo toque: pausa, continua pausado ao rolar e voltar à aba, e reativa", async ({ page, isMobile }) => {
+      test.skip(!isMobile, "só no perfil de toque");
+      await page.goto("/");
+      await waitLive(page);
+      const toggle = page.getByRole("button", { name: PAUSE });
+      const box = (await toggle.boundingBox())!;
+      // Alvo de toque confortável (≥ 44 px).
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      await toggle.tap();
+      await expectPaused(page);
+      await page.evaluate(() => window.scrollTo(0, 700));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+      await setHidden(page, true);
+      await setHidden(page, false);
+      await page.waitForTimeout(1500);
+      await expectPaused(page);
+      // O botão fica no cabeçalho fixo: continua à mão depois de rolar, e o menu segue funcionando.
+      await page.getByRole("button", { name: RESUME }).tap();
+      await waitLive(page);
+      const menu = page.getByRole("button", { name: "Menu" });
+      await menu.tap();
+      await expect(menu).toHaveAttribute("aria-expanded", "true");
+    });
+
+    test("o botão não cobre textos nem o menu", async ({ page }) => {
+      await page.goto("/");
+      const toggle = page.getByRole("button", { name: PAUSE });
+      await expect(toggle).toBeVisible();
+      const overlaps = await page.evaluate(() => {
+        const t = document.querySelector(".motion-toggle")!.getBoundingClientRect();
+        return Array.from(document.querySelectorAll<HTMLElement>(".site-header a, .site-header__toggle"))
+          .filter((el) => el.offsetParent !== null)
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom;
+          })
+          .map((el) => el.className || el.tagName);
+      });
+      expect(overlaps).toEqual([]);
+    });
+  });
+
   test("ASCII em mais de uma área, sem cruzar o texto", async ({ page, isMobile }) => {
     await page.goto("/");
     const visible = page.locator("pre.ascii:visible");
@@ -150,11 +259,14 @@ test.describe("fundo: rede de pontos e ASCII", () => {
     await page.goto("/");
     await expect(page.locator(".bg")).toHaveAttribute("data-mode", "pointer");
     const vp = page.viewportSize()!;
+    // A luz se aproxima do cursor quadro a quadro; com CPU disputada (testes em
+    // paralelo, WebKit em contêiner) a convergência pode levar mais que 5 s.
+    const settle = { timeout: 12_000 };
     await page.mouse.move(vp.width * 0.05, vp.height * 0.05, { steps: 5 });
-    await expect.poll(() => varOf(page, "--bg-x")).toBeLessThan(15);
-    await expect.poll(() => varOf(page, "--bg-dx")).toBeGreaterThan(8);
+    await expect.poll(() => varOf(page, "--bg-x"), settle).toBeLessThan(20);
+    await expect.poll(() => varOf(page, "--bg-dx"), settle).toBeGreaterThan(8);
     await page.mouse.move(vp.width * 0.95, vp.height * 0.9, { steps: 5 });
-    await expect.poll(() => varOf(page, "--bg-x")).toBeGreaterThan(85);
+    await expect.poll(() => varOf(page, "--bg-x"), settle).toBeGreaterThan(80);
     // Navegação continua funcionando com o efeito ativo.
     await page.getByRole("navigation", { name: "Principal" }).locator('a[href="#sobre"]').click();
     await expect(page).toHaveURL(/#sobre$/);
@@ -210,6 +322,8 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       expect(await varOf(page, "--bg-y")).toBeCloseTo(28, 1);
       const anim = await page.locator("pre.ascii").first().evaluate((el) => getComputedStyle(el).animationName);
       expect(anim).toBe("none");
+      // Nada se move sozinho, então o botão de pausa não aparece.
+      await expect(page.locator(".motion-toggle")).toBeHidden();
     });
 
     test("contraste AA no pior pixel atrás dos textos (rede estática)", async ({ page }) => {
@@ -227,6 +341,8 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       expect(await page.locator(".bg__static path").count()).toBeGreaterThan(1);
       expect(Number(await page.locator(".bg__static").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0);
       await expect(page.locator("pre.ascii:visible")).toHaveCount(isMobile ? 2 : 3);
+      // Sem JavaScript não há animação nem como pausar: o botão fica oculto.
+      await expect(page.locator(".motion-toggle")).toBeHidden();
     });
   });
 

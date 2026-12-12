@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { HomePage } from "./HomePage";
 import { site, type SiteContent } from "@/content/site";
 
@@ -22,6 +23,15 @@ const withProjects: SiteContent = {
 };
 
 describe("HomePage", () => {
+  it("o botão de pausar o fundo fica no cabeçalho e vem oculto no HTML (sem JS não há animação)", () => {
+    const html = renderToStaticMarkup(<HomePage content={site} />);
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const toggle = doc.querySelector(".site-header .motion-toggle")!;
+    expect(toggle).not.toBeNull();
+    expect(toggle.hasAttribute("hidden")).toBe(true);
+    expect(toggle.closest("[aria-hidden]")).toBeNull();
+  });
+
   it("tem um único h1 e um h2 por seção", () => {
     render(<HomePage content={site} />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);

@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SectionRef } from "@/content/sections";
 import { Logo } from "./Logo";
 
-type Props = { name: string; sections: SectionRef[] };
+type Props = {
+  name: string;
+  sections: SectionRef[];
+  /** Controles extras no fim da barra (ex.: pausar o movimento do fundo). */
+  children?: ReactNode;
+};
 
 const MENU_ID = "menu-principal";
 
@@ -18,7 +23,7 @@ const MENU_ID = "menu-principal";
  * escolher um link. Em navegadores sem popover e em telas largas, os links
  * ficam sempre visíveis (regras em globals.css).
  */
-export function SiteHeader({ name, sections }: Props) {
+export function SiteHeader({ name, sections, children }: Props) {
   const navRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -79,6 +84,7 @@ export function SiteHeader({ name, sections }: Props) {
             ))}
           </ul>
         </nav>
+        {children}
       </div>
     </header>
   );

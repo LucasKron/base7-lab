@@ -11,6 +11,7 @@ import {
   type BackgroundMode,
   type MotionVars,
 } from "@/lib/backgroundMotion";
+import { isMotionPaused, subscribeMotionPaused } from "@/lib/motionPreference";
 import type { NetworkHandle } from "@/lib/networkCanvas";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
@@ -47,6 +48,7 @@ export function afterContent(run: () => void): () => void {
  * - rede animada em Canvas 2D, carregada depois do conteúdo;
  * - ponteiro fino (mouse/caneta): luz que segue o cursor + profundidade;
  * - toque: variação leve guiada pela rolagem (ouvintes passivos, sem capturar gestos).
+ * Se a pessoa pausar o movimento (MotionToggle), volta à versão estática até reativar.
  */
 export function InteractiveBackground({ children }: { children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -85,8 +87,13 @@ export function InteractiveBackground({ children }: { children?: ReactNode }) {
 
     const start = () => {
       cleanup();
-      const mode: BackgroundMode = chooseMode({ reducedMotion: reduced.matches, finePointer: fine.matches });
+      const paused = !reduced.matches && isMotionPaused();
+      const mode: BackgroundMode = chooseMode({ reducedMotion: reduced.matches || paused, finePointer: fine.matches });
       el.dataset.mode = mode;
+      if (paused) el.dataset.paused = "true";
+      else delete el.dataset.paused;
+      // Os desenhos ASCII ficam fora do fundo; o atributo na raiz também os pausa.
+      document.documentElement.toggleAttribute("data-motion-paused", paused);
       let current = { ...REST };
       let target = { ...REST };
       let frame = 0;
@@ -147,8 +154,11 @@ export function InteractiveBackground({ children }: { children?: ReactNode }) {
     start();
     reduced.addEventListener("change", start);
     fine.addEventListener("change", start);
+    const unsubscribe = subscribeMotionPaused(start);
     return () => {
+      unsubscribe();
       cleanup();
+      document.documentElement.removeAttribute("data-motion-paused");
       reduced.removeEventListener("change", start);
       fine.removeEventListener("change", start);
     };
