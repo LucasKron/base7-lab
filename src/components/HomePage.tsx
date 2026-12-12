@@ -3,6 +3,7 @@ import { ContactChannels } from "@/components/Contact";
 import { Hero } from "@/components/Hero";
 import { InteractiveBackground } from "@/components/InteractiveBackground";
 import { ItemGrid } from "@/components/ItemGrid";
+import { MotionToggle } from "@/components/MotionToggle";
 import { PreviewNotice } from "@/components/PreviewNotice";
 import { Section } from "@/components/Section";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -27,7 +28,9 @@ export function HomePage({ content }: { content: SiteContent }) {
         Pular para o conteúdo
       </a>
       {content.isPlaceholder ? <PreviewNotice text={content.previewNotice} /> : null}
-      <SiteHeader name={content.name} sections={sections} />
+      <SiteHeader name={content.name} sections={sections}>
+        <MotionToggle />
+      </SiteHeader>
       <main id="conteudo" tabIndex={-1}>
         <Hero hero={content.hero} />
         <AsciiTransition variant="transition-a" />

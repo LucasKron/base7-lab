@@ -1,4 +1,5 @@
 import { act, render } from "@testing-library/react";
+import { MOTION_KEY, resetMotionPreference, setMotionPaused } from "@/lib/motionPreference";
 import { InteractiveBackground } from "./InteractiveBackground";
 
 const network = vi.hoisted(() => ({
@@ -59,9 +60,13 @@ describe("InteractiveBackground", () => {
     network.start.mockClear();
     network.stop.mockClear();
     network.fail = false;
+    window.localStorage.clear();
+    resetMotionPreference();
   });
   afterEach(() => {
     vi.useRealTimers();
+    window.localStorage.clear();
+    resetMotionPreference();
     // @ts-expect-error limpeza do mock
     delete window.matchMedia;
   });
@@ -153,6 +158,66 @@ describe("InteractiveBackground", () => {
     unmount();
     await letNetworkLoad();
     expect(network.start).not.toHaveBeenCalled();
+  });
+
+  it("ao pausar, para a rede e volta ao estático; ao reativar, a rede volta", async () => {
+    mockMedia({ reduced: false, fine: true });
+    const { container } = render(<InteractiveBackground />);
+    const bg = container.querySelector<HTMLElement>(".bg")!;
+    await letNetworkLoad();
+    expect(bg.dataset.network).toBe("live");
+
+    act(() => setMotionPaused(true));
+    expect(network.stop).toHaveBeenCalledTimes(1);
+    expect(bg.dataset).toMatchObject({ mode: "static", network: "static", paused: "true" });
+    expect(document.documentElement).toHaveAttribute("data-motion-paused");
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointermove", { clientX: 0, clientY: 0 }));
+      vi.advanceTimersByTime(1000);
+    });
+    expect(bg.style.getPropertyValue("--bg-x")).toBe("70.00%");
+
+    act(() => setMotionPaused(false));
+    expect(bg.dataset.mode).toBe("pointer");
+    expect(bg.dataset.paused).toBeUndefined();
+    expect(document.documentElement).not.toHaveAttribute("data-motion-paused");
+    await letNetworkLoad();
+    expect(network.start).toHaveBeenCalledTimes(2);
+    expect(bg.dataset.network).toBe("live");
+  });
+
+  it("pausa salva antes de carregar: a rede nem começa", async () => {
+    window.localStorage.setItem(MOTION_KEY, "pausado");
+    mockMedia({ reduced: false, fine: false });
+    const { container } = render(<InteractiveBackground />);
+    const bg = container.querySelector<HTMLElement>(".bg")!;
+    await letNetworkLoad();
+    expect(network.start).not.toHaveBeenCalled();
+    expect(bg.dataset).toMatchObject({ mode: "static", paused: "true" });
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await letNetworkLoad();
+    expect(network.start).not.toHaveBeenCalled();
+  });
+
+  it("com movimento reduzido, a pausa salva não muda nada (já é estático)", () => {
+    window.localStorage.setItem(MOTION_KEY, "pausado");
+    mockMedia({ reduced: true, fine: true });
+    const { container } = render(<InteractiveBackground />);
+    const bg = container.querySelector<HTMLElement>(".bg")!;
+    expect(bg.dataset.mode).toBe("static");
+    expect(bg.dataset.paused).toBeUndefined();
+  });
+
+  it("ao desmontar, tira o atributo de pausa da raiz", () => {
+    window.localStorage.setItem(MOTION_KEY, "pausado");
+    mockMedia({ reduced: false, fine: true });
+    const { unmount } = render(<InteractiveBackground />);
+    expect(document.documentElement).toHaveAttribute("data-motion-paused");
+    unmount();
+    expect(document.documentElement).not.toHaveAttribute("data-motion-paused");
   });
 
   it("com ponteiro fino, a luz segue o cursor", () => {

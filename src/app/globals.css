@@ -145,6 +145,8 @@ ul[role="list"] {
 }
 
 .site-header__brand {
+  /* Empurra navegação e controles para a direita, na ordem do HTML. */
+  margin-right: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
@@ -209,6 +211,45 @@ ul[role="list"] {
   content: "";
   top: 6px;
   transform: translateX(-50%);
+}
+
+/* Pausar/reativar o movimento do fundo: discreto, mas com alvo de toque
+   confortável e o mesmo foco visível do resto do site. */
+.motion-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: color var(--duration) var(--ease), border-color var(--duration) var(--ease);
+}
+
+.motion-toggle[hidden] {
+  display: none;
+}
+
+.motion-toggle:hover,
+.motion-toggle:focus-visible {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.motion-toggle__icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentColor;
+}
+
+@media (min-width: 48rem) {
+  .motion-toggle {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
 }
 
 /* O menu é um popover nativo do HTML. Por padrão (telas largas e navegadores
@@ -687,6 +728,11 @@ section[id] {
 @media (prefers-reduced-motion: no-preference) {
   .ascii {
     animation: ascii-breathe 7s ease-in-out infinite alternate;
+  }
+
+  /* Movimento pausado pela pessoa (MotionToggle). */
+  :root[data-motion-paused] .ascii {
+    animation: none;
   }
 }
 
