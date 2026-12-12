@@ -2,6 +2,20 @@ import { render, screen, within } from "@testing-library/react";
 import { HomePage } from "./HomePage";
 import { site, type SiteContent } from "@/content/site";
 
+const withChannel: SiteContent = {
+  ...site,
+  contact: { ...site.contact, channels: [{ label: "Canal teste", href: "https://example.com" }] },
+};
+
+function internalLinksResolve(container: HTMLElement) {
+  const internal = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
+  expect(internal.length).toBeGreaterThan(0);
+  for (const link of internal) {
+    const id = link.getAttribute("href")!.slice(1);
+    expect(container.querySelector(`[id="${id}"]`), `âncora #${id}`).not.toBeNull();
+  }
+}
+
 const withProjects: SiteContent = {
   ...site,
   projects: { title: "Projetos", lead: "", items: [{ title: "Caso X", text: "Teste" }] },
@@ -13,51 +27,55 @@ describe("HomePage", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       site.about.title,
-      site.solutions.title,
-      site.contact.title,
     ]);
   });
 
-  it("todo link interno aponta para um id existente na página", () => {
-    const { container } = render(<HomePage content={site} />);
-    const internal = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
-    expect(internal.length).toBeGreaterThan(0);
-    for (const link of internal) {
-      const id = link.getAttribute("href")!.slice(1);
-      expect(container.querySelector(`[id="${id}"]`), `âncora #${id}`).not.toBeNull();
-    }
+  it("sem links órfãos, com e sem canal validado", () => {
+    const { container, unmount } = render(<HomePage content={site} />);
+    internalLinksResolve(container);
+    unmount();
+    internalLinksResolve(render(<HomePage content={withChannel} />).container);
   });
 
-  it("a chamada principal leva ao contato", () => {
+  it("a chamada principal leva à apresentação", () => {
     render(<HomePage content={site} />);
-    expect(screen.getByRole("link", { name: new RegExp(site.hero.cta.label.replace(/[[\]]/g, "\\$&")) })).toHaveAttribute(
-      "href",
-      "#contato",
-    );
+    expect(screen.getByRole("link", { name: new RegExp(site.hero.cta.label) })).toHaveAttribute("href", "#sobre");
   });
 
   it("mostra o aviso de prévia enquanto o conteúdo é provisório", () => {
     render(<HomePage content={site} />);
-    expect(screen.getByRole("note")).toHaveTextContent(/Prévia local/);
+    expect(screen.getByRole("note")).toHaveTextContent(site.previewNotice);
     render(<HomePage content={{ ...site, isPlaceholder: false }} />);
     expect(screen.getAllByRole("note")).toHaveLength(1);
   });
 
-  it("sem canais aprovados, não exibe links de contato", () => {
-    render(<HomePage content={site} />);
+  it("sem canal validado, a seção de contato e seus links no menu e no rodapé não aparecem", () => {
+    const { container } = render(<HomePage content={site} />);
+    expect(document.getElementById("contato")).toBeNull();
+    expect(container.querySelectorAll('a[href="#contato"]')).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/sendo preparados|em breve/i);
+  });
+
+  it("com canal validado, a seção e os links de menu e rodapé aparecem juntos", () => {
+    const { container } = render(<HomePage content={withChannel} />);
     const contato = document.getElementById("contato")!;
-    expect(within(contato).queryAllByRole("link")).toHaveLength(0);
-    expect(within(contato).getByText(site.contact.pending)).toBeInTheDocument();
+    expect(within(contato).getByRole("heading", { level: 2 })).toHaveTextContent(site.contact.title);
+    expect(within(document.getElementById("menu-principal")!).getByText("Contato")).toHaveAttribute("href", "#contato");
+    const footer = screen.getByRole("navigation", { name: "Rodapé" });
+    expect(within(footer).getByRole("link", { name: "Contato" })).toHaveAttribute("href", "#contato");
+    expect(container.querySelectorAll('a[href="#contato"]')).toHaveLength(2);
   });
 
   it("exibe canais externos com abertura segura", () => {
-    const content: SiteContent = {
-      ...site,
-      contact: { ...site.contact, channels: [{ label: "Canal teste", href: "https://example.com" }] },
-    };
-    render(<HomePage content={content} />);
+    render(<HomePage content={withChannel} />);
     const link = screen.getByRole("link", { name: "Canal teste" });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("esconde soluções e a grade de diferenciais sem fatos aprovados", () => {
+    render(<HomePage content={site} />);
+    expect(document.getElementById("solucoes")).toBeNull();
+    expect(document.querySelector("#sobre .item-grid")).toBeNull();
   });
 
   it("mostra projetos e o item no menu só quando há conteúdo", () => {
@@ -66,8 +84,14 @@ describe("HomePage", () => {
     unmount();
     render(<HomePage content={withProjects} />);
     expect(document.getElementById("projetos")).not.toBeNull();
-    const nav = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(nav).getByRole("link", { name: "Projetos" })).toHaveAttribute("href", "#projetos");
+    // O menu é um popover fechado (fora da árvore acessível no jsdom): busca pelo id.
+    const nav = document.getElementById("menu-principal")!;
+    expect(within(nav).getByText("Projetos")).toHaveAttribute("href", "#projetos");
+  });
+
+  it("o link da marca tem nome acessível", () => {
+    render(<HomePage content={site} />);
+    expect(screen.getByRole("link", { name: "Base7, início" })).toHaveAttribute("href", "#inicio");
   });
 
   it("oferece link para pular para o conteúdo", () => {

@@ -1,16 +1,15 @@
 /* ==========================================================================
-   Tokens provisórios e neutros. A identidade oficial entra no PR 3,
-   trocando apenas estas variáveis.
+   Identidade Base7: preto e branco com cinzas discretos (paleta autorizada).
    ========================================================================== */
 :root {
-  --color-bg: #07080a;
-  --color-surface: rgb(255 255 255 / 0.03);
-  --color-border: rgb(255 255 255 / 0.09);
-  --color-border-strong: rgb(255 255 255 / 0.22);
-  --color-text: #eef0f3;
-  --color-muted: #a3a9b3;
-  --color-accent: #d9dde3;
-  --color-notice: #f2d27c;
+  --color-bg: #000000;
+  --color-surface: rgb(255 255 255 / 0.035);
+  --color-border: rgb(255 255 255 / 0.1);
+  --color-border-strong: rgb(255 255 255 / 0.26);
+  --color-text: #ffffff;
+  --color-muted: #a6a6ab;
+  --color-accent: #d4d4d8;
+  --color-notice: #c8c8cc;
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
@@ -117,7 +116,7 @@ ul[role="list"] {
 
 .preview-notice {
   padding: 0.5rem var(--gutter);
-  border-bottom: 1px dashed rgb(242 210 124 / 0.4);
+  border-bottom: 1px dashed var(--color-border-strong);
   color: var(--color-notice);
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -131,7 +130,7 @@ ul[role="list"] {
   top: 0;
   z-index: 50;
   border-bottom: 1px solid var(--color-border);
-  background: rgb(7 8 10 / 0.72);
+  background: rgb(0 0 0 / 0.7);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   backdrop-filter: blur(14px) saturate(140%);
 }
@@ -146,10 +145,18 @@ ul[role="list"] {
 }
 
 .site-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
   font-weight: 700;
   font-size: 1.125rem;
   letter-spacing: 0.02em;
   text-decoration: none;
+}
+
+.site-header__logo {
+  height: 1.75rem;
+  width: auto;
 }
 
 .site-header__nav ul {
@@ -204,43 +211,93 @@ ul[role="list"] {
   transform: translateX(-50%);
 }
 
-/* Menu recolhível só com JavaScript disponível, em telas estreitas. */
+/* O menu é um popover nativo do HTML. Por padrão (telas largas e navegadores
+   sem popover) ele é desfeito e vira navegação em linha, sempre visível. */
+.site-header__nav {
+  position: static;
+  inset: auto;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.site-header__close {
+  display: none;
+}
+
+/* Telas estreitas com suporte a popover: botão de menu e painel sobreposto,
+   funcionais desde o HTML, sem esperar o JavaScript da página. */
 @media (max-width: 47.99rem) {
-  .js .site-header__toggle {
-    display: block;
-  }
+  @supports selector(:popover-open) {
+    .site-header__toggle {
+      display: block;
+    }
 
-  .js .site-header__nav {
-    display: none;
-    flex-basis: 100%;
-    padding-bottom: 1rem;
-  }
+    .site-header__nav:not(:popover-open) {
+      display: none;
+    }
 
-  .js .site-header[data-open="true"] .site-header__nav {
-    display: block;
-  }
+    .site-header__nav:popover-open {
+      position: fixed;
+      inset: 0 0 auto;
+      max-height: 100vh;
+      max-height: 100dvh;
+      overflow-y: auto;
+      padding: 0.625rem var(--gutter) 2rem;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-bg);
+    }
 
-  .js .site-header__nav ul {
-    flex-direction: column;
-    gap: 0;
-  }
+    .site-header__nav::backdrop {
+      background: rgb(0 0 0 / 0.6);
+    }
 
-  .js .site-header__nav a {
-    display: block;
-    padding: 0.75rem 0;
-    font-size: 1.125rem;
-    color: var(--color-text);
-    border-bottom: 1px solid var(--color-border);
-  }
+    .site-header__close {
+      display: block;
+      min-height: 2.75rem;
+      margin-left: auto;
+      padding: 0 1.1rem;
+      border: 1px solid var(--color-border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--color-text);
+      font: inherit;
+      font-size: 0.9375rem;
+      cursor: pointer;
+    }
 
-  .site-header[data-open="true"] .site-header__toggle-icon {
-    top: 50%;
-    transform: translateX(-50%) rotate(45deg);
-  }
+    .site-header__nav ul {
+      flex-direction: column;
+      gap: 0;
+      margin-top: 1rem;
+    }
 
-  .site-header[data-open="true"] .site-header__toggle-icon::before {
-    top: 0;
-    transform: translateX(-50%) rotate(-90deg);
+    .site-header__nav a {
+      display: block;
+      padding: 0.75rem 0;
+      font-size: 1.125rem;
+      color: var(--color-text);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .site-header__nav:popover-open {
+        animation: menu-in var(--duration) var(--ease);
+      }
+    }
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
   }
 }
 
@@ -256,13 +313,61 @@ section[id] {
 .hero {
   display: flex;
   align-items: center;
+  overflow: clip;
   min-height: min(88svh, 56rem);
   padding-block: clamp(4rem, 12vh, 8rem);
 }
 
 .hero__inner {
   display: grid;
+  align-items: center;
+  gap: 3rem;
+}
+
+.hero__text {
+  display: grid;
   gap: 1.5rem;
+}
+
+.hero__mark {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  order: -1;
+}
+
+.hero__mark::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(32rem, 120vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle closest-side, rgb(255 255 255 / 0.08), transparent);
+  pointer-events: none;
+}
+
+.hero__symbol {
+  position: relative;
+  height: clamp(6rem, 22vw, 9rem);
+  width: auto;
+  filter: drop-shadow(0 0 2.5rem rgb(255 255 255 / 0.12));
+}
+
+@media (min-width: 56rem) {
+  .hero__inner {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 4rem;
+  }
+
+  .hero__mark {
+    order: 0;
+  }
+
+  .hero__symbol {
+    height: clamp(14rem, 26vw, 20rem);
+  }
 }
 
 .hero__eyebrow,
@@ -389,12 +494,6 @@ section[id] {
   color: var(--color-muted);
 }
 
-.contact__pending {
-  padding: 1.5rem;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius);
-  color: var(--color-muted);
-}
 
 .contact__list {
   display: grid;
@@ -420,8 +519,16 @@ section[id] {
 }
 
 .site-footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--color-text);
   font-weight: 700;
+}
+
+.site-footer__logo {
+  height: 1.25rem;
+  width: auto;
 }
 
 .site-footer__nav {
