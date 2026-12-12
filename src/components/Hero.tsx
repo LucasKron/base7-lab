@@ -1,4 +1,5 @@
 import type { SiteContent } from "@/content/site";
+import { AsciiArt } from "./AsciiArt";
 import { Logo } from "./Logo";
 
 export function Hero({ hero }: { hero: SiteContent["hero"] }) {
@@ -20,6 +21,7 @@ export function Hero({ hero }: { hero: SiteContent["hero"] }) {
         </div>
         <div className="hero__mark" aria-hidden="true">
           <Logo className="hero__symbol" />
+          <AsciiArt variant="hero" className="hero__ascii" />
         </div>
       </div>
     </section>

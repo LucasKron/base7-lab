@@ -3,18 +3,149 @@ import { expect, test, type Page } from "@playwright/test";
 const varOf = (page: Page, name: string) =>
   page.locator(".bg").evaluate((el, n) => parseFloat(getComputedStyle(el).getPropertyValue(n)), name);
 
-test.describe("fundo interativo", () => {
-  test("é decorativo: fora da acessibilidade e não bloqueia cliques", async ({ page }) => {
+const data = (page: Page, key: string) =>
+  page.locator(".bg").evaluate((el, k) => Number((el as HTMLElement).dataset[k] ?? NaN), key);
+
+const TEXT = "h1, h2, p, a, button, .button, .hero__eyebrow, .section__index";
+
+const luminance = (v: number) => {
+  const c = v / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
+/**
+ * Pior contraste WCAG entre a cor de cada texto e o pixel mais claro do
+ * fundo atrás dele (rede, luz e tudo mais), capturado com o texto escondido.
+ */
+async function worstContrasts(page: Page, selectors: string[]) {
+  const targets = [];
+  for (const sel of selectors) {
+    const el = page.locator(sel).first();
+    const fg = await el.evaluate((e) => getComputedStyle(e).color.match(/[\d.]+/g)!.slice(0, 3).map(Number));
+    targets.push({ sel, fg, box: (await el.boundingBox())! });
+  }
+  await page.addStyleTag({ content: "*{color:transparent!important;text-shadow:none!important;transition:none!important}" });
+  const result: Record<string, number> = {};
+  for (const { sel, fg, box } of targets) {
+    const png = await page.screenshot({ clip: box });
+    const peak = await page.evaluate(async (b64) => {
+      const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob();
+      const img = await createImageBitmap(blob);
+      const c = new OffscreenCanvas(img.width, img.height);
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const px = ctx.getImageData(0, 0, img.width, img.height).data;
+      let max = 0;
+      for (let i = 0; i < px.length; i += 4) max = Math.max(max, px[i], px[i + 1], px[i + 2]);
+      return max;
+    }, png.toString("base64"));
+    const lf = 0.2126 * luminance(fg[0]) + 0.7152 * luminance(fg[1]) + 0.0722 * luminance(fg[2]);
+    result[sel] = +((lf + 0.05) / (luminance(peak) + 0.05)).toFixed(2);
+  }
+  return result;
+}
+
+const expectAA = (contrasts: Record<string, number>) => {
+  console.log("contraste no pior pixel:", JSON.stringify(contrasts));
+  for (const [sel, ratio] of Object.entries(contrasts)) expect(ratio, sel).toBeGreaterThanOrEqual(4.5);
+};
+
+const READ = [".hero__title", ".hero__lead", ".hero__eyebrow"];
+
+async function waitLive(page: Page) {
+  await expect(page.locator(".bg")).toHaveAttribute("data-network", "live", { timeout: 10_000 });
+}
+
+test.describe("fundo: rede de pontos e ASCII", () => {
+  test("é decorativo: fora da acessibilidade e não bloqueia cliques nem toques", async ({ page }) => {
     await page.goto("/");
+    await waitLive(page);
     await expect(page.locator(".bg")).toHaveAttribute("aria-hidden", "true");
     const hit = await page.evaluate(() => {
       const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
       return el?.closest(".bg") ? "bg" : "conteúdo";
     });
     expect(hit).toBe("conteúdo");
+    const pe = await page.evaluate(() =>
+      [".bg", ".bg__canvas", ".ascii"].map((s) => getComputedStyle(document.querySelector(s)!).pointerEvents),
+    );
+    expect(pe).toEqual(["none", "none", "none"]);
+    // A chamada principal segue funcionando com o efeito ativo.
+    await page.getByRole("link", { name: /Conheça a Base7/ }).click();
+    await expect(page).toHaveURL(/#sobre$/);
   });
 
-  test("ponteiro fino: a luz segue o cursor e a grade ganha profundidade", async ({ page, isMobile }) => {
+  test("a rede carrega depois do conteúdo e os pontos conectam e desconectam", async ({ page, isMobile }) => {
+    await page.goto("/");
+    // O conteúdo já está visível antes da rede animada.
+    await expect(page.locator("h1")).toBeVisible();
+    await waitLive(page);
+    const points = await data(page, "points");
+    expect(points).toBeGreaterThan(0);
+    expect(points).toBeLessThanOrEqual(isMobile ? 32 : 96);
+    const formed0 = await data(page, "linksFormed");
+    const broken0 = await data(page, "linksBroken");
+    await expect.poll(() => data(page, "linksFormed"), { timeout: 15_000 }).toBeGreaterThan(formed0);
+    await expect.poll(() => data(page, "linksBroken"), { timeout: 15_000 }).toBeGreaterThan(broken0);
+    // A versão estática some suavemente quando a animada entra.
+    await expect.poll(() => page.locator(".bg__static").evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+  });
+
+  test("pausa com a aba oculta e retoma ao voltar", async ({ page }) => {
+    await page.goto("/");
+    await waitLive(page);
+    const setHidden = (hidden: boolean) =>
+      page.evaluate((h) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    await setHidden(true);
+    await expect(page.locator(".bg")).toHaveAttribute("data-network", "paused");
+    await page.waitForTimeout(600); // fecha a amostra em andamento
+    const frozen = await data(page, "linksFormed");
+    await page.waitForTimeout(1500);
+    expect(await data(page, "linksFormed")).toBe(frozen);
+    await setHidden(false);
+    await expect(page.locator(".bg")).toHaveAttribute("data-network", "live");
+  });
+
+  test("ASCII em mais de uma área, sem cruzar o texto", async ({ page, isMobile }) => {
+    await page.goto("/");
+    const visible = page.locator("pre.ascii:visible");
+    await expect(visible).toHaveCount(isMobile ? 2 : 3);
+    for (const el of await page.locator("pre.ascii").all()) {
+      await expect(el.locator("xpath=ancestor-or-self::*[@aria-hidden='true']").first()).toBeAttached();
+    }
+    const overlaps = await page.evaluate((textSel) => {
+      const boxes = (sel: string) =>
+        Array.from(document.querySelectorAll<HTMLElement>(sel))
+          .filter((el) => !el.closest(".bg, .ascii, [popover]:not(:popover-open)") && el.offsetParent !== null)
+          .map((el) => ({ el, r: el.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0 && r.height > 0);
+      const hit = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const out: string[] = [];
+      for (const art of boxes("pre.ascii"))
+        for (const t of boxes(textSel))
+          if (hit(art.r, t.r)) out.push(`${art.el.className} × ${t.el.tagName}.${t.el.className}`);
+      return out;
+    }, TEXT);
+    expect(overlaps).toEqual([]);
+  });
+
+  test("contraste AA no pior pixel atrás dos textos (rede animada)", async ({ page }) => {
+    await page.goto("/");
+    await waitLive(page);
+    await page.waitForTimeout(1500);
+    expectAA(await worstContrasts(page, READ));
+    await page.reload();
+    await waitLive(page);
+    await page.locator("#sobre").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(800);
+    expectAA(await worstContrasts(page, [".section__index", ".section__title", ".section__lead"]));
+  });
+
+  test("ponteiro fino: a luz segue o cursor e a rede ganha profundidade", async ({ page, isMobile }) => {
     test.skip(isMobile, "perfil de toque testado à parte");
     await page.goto("/");
     await expect(page.locator(".bg")).toHaveAttribute("data-mode", "pointer");
@@ -25,14 +156,15 @@ test.describe("fundo interativo", () => {
     await page.mouse.move(vp.width * 0.95, vp.height * 0.9, { steps: 5 });
     await expect.poll(() => varOf(page, "--bg-x")).toBeGreaterThan(85);
     // Navegação continua funcionando com o efeito ativo.
-    await page.getByRole("navigation", { name: "Principal" }).locator('a[href="#contato"]').click();
-    await expect(page).toHaveURL(/#contato$/);
+    await page.getByRole("navigation", { name: "Principal" }).locator('a[href="#sobre"]').click();
+    await expect(page).toHaveURL(/#sobre$/);
   });
 
-  test("toque: variação por rolagem, sem atrapalhar menu nem rolagem", async ({ page, isMobile, browserName }) => {
+  test("toque: rolagem e menu funcionam com a rede ativa", async ({ page, isMobile, browserName }) => {
     test.skip(!isMobile, "só no perfil de toque");
     await page.goto("/");
     await expect(page.locator(".bg")).toHaveAttribute("data-mode", "scroll");
+    await waitLive(page);
     const before = await varOf(page, "--bg-y");
     if (browserName === "chromium") {
       // Gesto de rolagem real por toque (arrastar o dedo para cima).
@@ -55,38 +187,66 @@ test.describe("fundo interativo", () => {
         return (await page.evaluate(() => window.scrollY)) - a;
       })
       .toBe(0);
-    await page.getByRole("button", { name: "Abrir menu" }).tap();
-    await expect(page.getByRole("button", { name: "Fechar menu" })).toHaveAttribute("aria-expanded", "true");
+    const toggle = page.getByRole("button", { name: "Menu" });
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#menu-principal").getByRole("link", { name: "Sobre" }).tap();
+    await expect(page).toHaveURL(/#sobre$/);
   });
 
   test.describe("movimento reduzido", () => {
     test.use({ reducedMotion: "reduce" });
-    test("fica estático e ignora o ponteiro", async ({ page, isMobile }) => {
-      await page.goto("/");
+    test("mostra a rede estática, não anima e ignora o ponteiro", async ({ page, isMobile }) => {
+      await page.goto("/", { waitUntil: "load" });
       await expect(page.locator(".bg")).toHaveAttribute("data-mode", "static");
       if (!isMobile) await page.mouse.move(5, 5, { steps: 5 });
       await page.evaluate(() => window.scrollTo(0, 500));
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(2500);
+      await expect(page.locator(".bg")).toHaveAttribute("data-network", "static");
+      expect(await page.locator(".bg").getAttribute("data-points")).toBeNull();
+      await expect(page.locator(".bg__canvas")).toBeHidden();
+      expect(Number(await page.locator(".bg__static").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0);
       expect(await varOf(page, "--bg-x")).toBeCloseTo(70, 1);
       expect(await varOf(page, "--bg-y")).toBeCloseTo(28, 1);
+      const anim = await page.locator("pre.ascii").first().evaluate((el) => getComputedStyle(el).animationName);
+      expect(anim).toBe("none");
+    });
+
+    test("contraste AA no pior pixel atrás dos textos (rede estática)", async ({ page }) => {
+      await page.goto("/");
+      expectAA(await worstContrasts(page, READ));
     });
   });
 
   test.describe("sem JavaScript", () => {
     test.use({ javaScriptEnabled: false });
-    test("o fundo estático já vem no HTML", async ({ page }) => {
+    test("a rede estática e o ASCII já vêm no HTML", async ({ page, isMobile }) => {
       await page.goto("/");
       await expect(page.locator(".bg")).toHaveAttribute("data-mode", "static");
-      await expect(page.locator(".bg__light")).toHaveCount(1);
+      await expect(page.locator(".bg")).toHaveAttribute("data-network", "static");
+      expect(await page.locator(".bg__static path").count()).toBeGreaterThan(1);
+      expect(Number(await page.locator(".bg__static").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0);
+      await expect(page.locator("pre.ascii:visible")).toHaveCount(isMobile ? 2 : 3);
     });
   });
 
-  test("custo da interação com CPU 4× mais lenta", async ({ page, browserName, isMobile }) => {
-    test.skip(browserName !== "chromium" || isMobile, "medição via CDP no Chromium desktop");
+  test("se o Canvas falhar, fica a versão estática", async ({ page }) => {
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForTimeout(2500);
+    await expect(page.locator(".bg")).toHaveAttribute("data-network", "static");
+    expect(Number(await page.locator(".bg__static").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0);
+  });
+
+  test("custo com CPU 4× mais lenta: rede animada + interação", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "medição via CDP no Chromium");
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await page.goto("/", { waitUntil: "networkidle" });
-    await page.waitForTimeout(1000); // fora da janela de carregamento/hidratação
+    await waitLive(page);
+    await page.waitForTimeout(1000);
     await page.evaluate(() => {
       const w = window as unknown as { __long: number[]; __frames: number[] };
       w.__long = [];
@@ -102,10 +262,13 @@ test.describe("fundo interativo", () => {
       };
       requestAnimationFrame(loop);
     });
+    const vp = page.viewportSize()!;
     for (let i = 0; i < 4; i++) {
       await page.mouse.move(50, 50, { steps: 30 });
-      await page.mouse.move(1200, 650, { steps: 30 });
+      await page.mouse.move(vp.width - 50, vp.height - 50, { steps: 30 });
     }
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(500);
     const result = await page.evaluate(() => {
       const w = window as unknown as { __long: number[]; __frames: number[] };
       const frames = w.__frames.slice(2).sort((a, b) => a - b);
@@ -116,7 +279,7 @@ test.describe("fundo interativo", () => {
         frames: frames.length,
       };
     });
-    console.log("interação (CPU 4×):", JSON.stringify(result));
+    console.log("rede + interação (CPU 4×):", JSON.stringify(result));
     // Limite folgado: a máquina de teste roda outros testes em paralelo.
     expect(result.maxLongTask).toBeLessThan(100);
   });
