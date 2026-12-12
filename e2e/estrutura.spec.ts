@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const sections = ["sobre", "contato"];
+// Sem canal validado, a seção de contato fica oculta (decisão do CMO).
+const sections = ["sobre"];
 
 test.describe("estrutura institucional", () => {
   test("metadados e idioma", async ({ page }) => {
@@ -28,6 +29,13 @@ test.describe("estrutura institucional", () => {
     for (const href of new Set(hrefs)) {
       await expect(page.locator(`[id="${href.slice(1)}"]`), href).toHaveCount(1);
     }
+  });
+
+  test("sem canal validado, não há seção nem links de contato", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#contato")).toHaveCount(0);
+    await expect(page.locator('a[href="#contato"]')).toHaveCount(0);
+    await expect(page.getByText(/sendo preparados|em breve/i)).toHaveCount(0);
   });
 
   test("a chamada principal leva à apresentação", async ({ page }) => {

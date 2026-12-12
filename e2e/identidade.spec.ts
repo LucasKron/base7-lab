@@ -44,7 +44,7 @@ test.describe("identidade", () => {
   test("contraste AA dos textos principais sobre o fundo", async ({ page }) => {
     await page.goto("/");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    for (const selector of ["h1", ".hero__lead", ".hero__eyebrow", ".section__lead", ".contact__pending", ".site-footer__note", ".preview-notice"]) {
+    for (const selector of ["h1", ".hero__lead", ".hero__eyebrow", ".section__lead", ".site-footer__note", ".preview-notice"]) {
       const color = await page.locator(selector).first().evaluate((el) => getComputedStyle(el).color);
       expect(contrast(color, bg), selector).toBeGreaterThanOrEqual(4.5);
     }

@@ -13,6 +13,7 @@ export function HomePage({ content }: { content: SiteContent }) {
   const indexOf = (id: string) => sections.findIndex((s) => s.id === id) + 1;
   const hasSolutions = content.solutions.items.length > 0;
   const hasProjects = content.projects.items.length > 0;
+  const hasContact = content.contact.channels.length > 0;
 
   return (
     <>
@@ -46,9 +47,11 @@ export function HomePage({ content }: { content: SiteContent }) {
             <ItemGrid items={content.projects.items} />
           </Section>
         ) : null}
-        <Section id="contato" index={indexOf("contato")} title={content.contact.title} lead={content.contact.lead}>
-          <ContactChannels contact={content.contact} />
-        </Section>
+        {hasContact ? (
+          <Section id="contato" index={indexOf("contato")} title={content.contact.title} lead={content.contact.lead}>
+            <ContactChannels channels={content.contact.channels} />
+          </Section>
+        ) : null}
       </main>
       <SiteFooter name={content.name} note={content.footer.note} sections={sections} />
     </>

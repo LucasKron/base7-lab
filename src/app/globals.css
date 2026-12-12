@@ -494,12 +494,6 @@ section[id] {
   color: var(--color-muted);
 }
 
-.contact__pending {
-  padding: 1.5rem;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius);
-  color: var(--color-muted);
-}
 
 .contact__list {
   display: grid;

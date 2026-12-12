@@ -2,6 +2,8 @@
  * Fonte única dos textos e dados institucionais.
  *
  * Redação PROPOSTA pela equipe (autorizada pelo usuário), em revisão pelo CMO.
+ * Abertura (título, apoio e CTA) e texto da seção Sobre: aprovados pelo CMO
+ * para a prévia (aprovação editorial, não de publicação).
  * Regra: só entram fatos aprovados. Serviços, diferenciais, projetos e canais
  * ficam vazios até a validação; a página esconde o que estiver vazio.
  * Enquanto `isPlaceholder` for `true`, a página mostra o aviso de prévia
@@ -31,8 +33,11 @@ export type SiteContent = {
   solutions: { title: string; lead: string; items: Item[] };
   /** Só aparece quando houver projetos comprovados e autorizados. */
   projects: { title: string; lead: string; items: Item[] };
-  /** Só canais oficiais autorizados. Lista vazia = nenhum link é exibido. */
-  contact: { title: string; lead: string; pending: string; channels: Link[] };
+  /**
+   * Só canais oficiais validados. Lista vazia = a seção de contato e os links
+   * para ela (menu e rodapé) não aparecem; com canal validado, aparecem juntos.
+   */
+  contact: { title: string; lead: string; channels: Link[] };
   footer: { note: string };
 };
 
@@ -56,7 +61,7 @@ export const site: SiteContent = {
   },
   about: {
     title: "Fundamentos antes de tudo.",
-    lead: "Toda construção duradoura começa por uma base bem definida. A Base7 nasce desse princípio: menos ruído, mais intenção e um olhar sempre voltado ao próximo passo.",
+    lead: "Toda construção duradoura começa por uma base bem definida. Menos ruído, mais intenção e um olhar voltado ao próximo passo.",
     highlights: [],
   },
   solutions: {
@@ -71,8 +76,7 @@ export const site: SiteContent = {
   },
   contact: {
     title: "Próximo passo",
-    lead: "Os canais oficiais da Base7 estão sendo preparados.",
-    pending: "Em breve, por aqui, você encontra a forma direta de falar com a equipe.",
+    lead: "",
     channels: [],
   },
   footer: {
