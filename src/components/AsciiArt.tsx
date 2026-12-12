@@ -1,20 +1,12 @@
 /**
- * Pequenos desenhos em ASCII que acompanham a rede de pontos.
+ * Pequenos desenhos em ASCII nas transições entre seções (a figura animada
+ * da abertura fica em AsciiFigure).
  * Decorativos: o desenho é conteúdo gerado por CSS (atributo data-art), não
  * texto da página; fica fora dos leitores de tela, da seleção/cópia e das
  * auditorias de contraste de texto, e não captura toques.
  * Só caracteres ASCII (renderizam igual em qualquer fonte monoespaçada).
  */
 export const ASCII_ART = {
-  hero: [
-    "  o           .",
-    "   \\         /",
-    "    o---+---o",
-    "       / \\   \\",
-    "  .---'   o   o",
-    "  |        \\",
-    "  o         '--.",
-  ],
   "transition-a": [
     "o---.        .---o",
     "     \\      /",

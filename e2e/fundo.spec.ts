@@ -56,6 +56,27 @@ async function waitLive(page: Page) {
   await expect(page.locator(".bg")).toHaveAttribute("data-network", "live", { timeout: 10_000 });
 }
 
+const figureArt = (page: Page) => page.locator("pre.ascii-figure").getAttribute("data-art");
+
+/** Figura ASCII congelada: estado estático e o mesmo desenho depois de um tempo. */
+async function expectFigureFrozen(page: Page) {
+  const figure = page.locator("pre.ascii-figure");
+  await expect(figure).toHaveAttribute("data-state", "static");
+  const before = await figureArt(page);
+  await page.waitForTimeout(800);
+  expect(await figureArt(page)).toBe(before);
+  expect(before!.replace(/\s/g, "").length).toBeGreaterThan(80);
+}
+
+/** Simula a aba oculta/visível (document.hidden + visibilitychange). */
+const hideTab = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+
+const filledCells = (art: string) => [...art].map((c) => c !== " " && c !== "\n" && c !== ".");
+
 test.describe("fundo: rede de pontos e ASCII", () => {
   test("é decorativo: fora da acessibilidade e não bloqueia cliques nem toques", async ({ page }) => {
     await page.goto("/");
@@ -67,9 +88,11 @@ test.describe("fundo: rede de pontos e ASCII", () => {
     });
     expect(hit).toBe("conteúdo");
     const pe = await page.evaluate(() =>
-      [".bg", ".bg__canvas", ".ascii"].map((s) => getComputedStyle(document.querySelector(s)!).pointerEvents),
+      [".bg", ".bg__canvas", ".ascii", ".ascii-figure"].map(
+        (s) => getComputedStyle(document.querySelector(s)!).pointerEvents,
+      ),
     );
-    expect(pe).toEqual(["none", "none", "none"]);
+    expect(pe).toEqual(["none", "none", "none", "none"]);
     // A chamada principal segue funcionando com o efeito ativo.
     await page.getByRole("link", { name: /Conheça a Base7/ }).click();
     await expect(page).toHaveURL(/#sobre$/);
@@ -130,6 +153,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
         .toBeGreaterThan(0);
       const anim = await page.locator("pre.ascii").first().evaluate((el) => getComputedStyle(el).animationName);
       expect(anim).toBe("none");
+      await expectFigureFrozen(page);
     }
 
     test("pelo teclado: foco visível, pausa, continua pausado ao rolar e voltar à aba, e reativa", async ({
@@ -218,23 +242,83 @@ test.describe("fundo: rede de pontos e ASCII", () => {
     });
   });
 
-  test("ASCII em mais de uma área, sem cruzar o texto", async ({ page, isMobile }) => {
+  test.describe("figura ASCII animada da abertura", () => {
+    test("aparece já na abertura, ao lado da logo, sem cobrir textos nem controles", async ({ page }) => {
+      await page.goto("/");
+      const figure = page.locator("pre.ascii-figure");
+      await expect(figure).toHaveAttribute("data-state", "animated");
+      const vp = page.viewportSize()!;
+      const box = (await figure.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+      expect(box.width).toBeGreaterThan(150);
+      const logo = (await page.locator(".hero__symbol").boundingBox())!;
+      const hit = (a: typeof box, b: typeof box) =>
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      expect(hit(box, logo)).toBe(false);
+      // Sem rolagem horizontal por causa da figura.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      // Tamanho estável enquanto os caracteres mudam.
+      await page.waitForTimeout(1500);
+      expect(await figure.boundingBox()).toEqual(box);
+    });
+
+    test("os caracteres e a disposição mudam entre dois instantes", async ({ page }) => {
+      await page.goto("/");
+      const figure = page.locator("pre.ascii-figure");
+      await expect(figure).toHaveAttribute("data-state", "animated");
+      await expect(figure).toHaveAttribute("data-frames", /\d+/);
+      const a = (await figureArt(page))!;
+      await page.waitForTimeout(700);
+      const b = (await figureArt(page))!;
+      const changedChars = [...a].filter((ch, i) => ch !== b[i]).length;
+      expect(changedChars).toBeGreaterThan(20);
+      // Fase seguinte: a figura muda de forma (outras células ocupadas).
+      await expect(figure).toHaveAttribute("data-phase", "heptagrama", { timeout: 9_000 });
+      const c = (await figureArt(page))!;
+      const fa = filledCells(a);
+      const moved = filledCells(c).filter((on, i) => on !== fa[i]).length;
+      expect(moved).toBeGreaterThan(100);
+    });
+
+    test("leve: no máximo ~12 quadros por segundo e para com a aba oculta", async ({ page }) => {
+      await page.goto("/");
+      const figure = page.locator("pre.ascii-figure");
+      await expect(figure).toHaveAttribute("data-frames", /\d+/);
+      const frames = async () => Number(await figure.getAttribute("data-frames"));
+      const f0 = await frames();
+      await page.waitForTimeout(2000);
+      const perSecond = ((await frames()) - f0) / 2;
+      expect(perSecond).toBeGreaterThan(1); // só confirma que anda; o limite que importa é o de cima
+      expect(perSecond).toBeLessThanOrEqual(14);
+      await hideTab(page, true);
+      const f1 = await frames();
+      await page.waitForTimeout(600);
+      expect(await frames()).toBe(f1);
+      await hideTab(page, false);
+      await expect.poll(frames).toBeGreaterThan(f1);
+    });
+  });
+
+  test("ASCII em mais de uma área, sem cruzar o texto", async ({ page }) => {
     await page.goto("/");
-    const visible = page.locator("pre.ascii:visible");
-    await expect(visible).toHaveCount(isMobile ? 2 : 3);
-    for (const el of await page.locator("pre.ascii").all()) {
+    await expect(page.locator("pre.ascii:visible")).toHaveCount(2);
+    await expect(page.locator("pre.ascii-figure")).toBeVisible();
+    for (const el of await page.locator("pre.ascii, pre.ascii-figure").all()) {
       await expect(el.locator("xpath=ancestor-or-self::*[@aria-hidden='true']").first()).toBeAttached();
     }
     const overlaps = await page.evaluate((textSel) => {
       const boxes = (sel: string) =>
         Array.from(document.querySelectorAll<HTMLElement>(sel))
-          .filter((el) => !el.closest(".bg, .ascii, [popover]:not(:popover-open)") && el.offsetParent !== null)
+          .filter((el) => !el.closest(".bg, .ascii, .ascii-figure, [popover]:not(:popover-open)") && el.offsetParent !== null)
           .map((el) => ({ el, r: el.getBoundingClientRect() }))
           .filter(({ r }) => r.width > 0 && r.height > 0);
       const hit = (a: DOMRect, b: DOMRect) =>
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       const out: string[] = [];
-      for (const art of boxes("pre.ascii"))
+      for (const art of boxes("pre.ascii, pre.ascii-figure"))
         for (const t of boxes(textSel))
           if (hit(art.r, t.r)) out.push(`${art.el.className} × ${t.el.tagName}.${t.el.className}`);
       return out;
@@ -322,6 +406,7 @@ test.describe("fundo: rede de pontos e ASCII", () => {
       expect(await varOf(page, "--bg-y")).toBeCloseTo(28, 1);
       const anim = await page.locator("pre.ascii").first().evaluate((el) => getComputedStyle(el).animationName);
       expect(anim).toBe("none");
+      await expectFigureFrozen(page);
       // Nada se move sozinho, então o botão de pausa não aparece.
       await expect(page.locator(".motion-toggle")).toBeHidden();
     });
@@ -334,13 +419,18 @@ test.describe("fundo: rede de pontos e ASCII", () => {
 
   test.describe("sem JavaScript", () => {
     test.use({ javaScriptEnabled: false });
-    test("a rede estática e o ASCII já vêm no HTML", async ({ page, isMobile }) => {
+    test("a rede estática e o ASCII já vêm no HTML", async ({ page }) => {
       await page.goto("/");
       await expect(page.locator(".bg")).toHaveAttribute("data-mode", "static");
       await expect(page.locator(".bg")).toHaveAttribute("data-network", "static");
       expect(await page.locator(".bg__static path").count()).toBeGreaterThan(1);
       expect(Number(await page.locator(".bg__static").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0);
-      await expect(page.locator("pre.ascii:visible")).toHaveCount(isMobile ? 2 : 3);
+      await expect(page.locator("pre.ascii:visible")).toHaveCount(2);
+      // A figura da abertura já vem desenhada (composição estática).
+      const figure = page.locator("pre.ascii-figure");
+      await expect(figure).toBeVisible();
+      await expect(figure).toHaveAttribute("data-state", "static");
+      expect((await figure.getAttribute("data-art"))!.replace(/\s/g, "").length).toBeGreaterThan(80);
       // Sem JavaScript não há animação nem como pausar: o botão fica oculto.
       await expect(page.locator(".motion-toggle")).toBeHidden();
     });

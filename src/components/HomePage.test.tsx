@@ -110,21 +110,20 @@ describe("HomePage", () => {
     expect(document.getElementById("conteudo")?.tagName).toBe("MAIN");
   });
 
-  it("fundo: rede estática no HTML e ASCII na margem do hero e nas transições, sempre decorativos", () => {
+  it("fundo: rede estática no HTML, figura ASCII na abertura e desenhos nas transições, sempre decorativos", () => {
     const { container } = render(<HomePage content={site} />);
     expect(container.querySelector(".bg .bg__static")).not.toBeNull();
+    const figure = container.querySelector<HTMLElement>("pre.ascii-figure")!;
+    // Figura ao lado da logo oficial, na área da marca (não na coluna do texto).
+    expect(figure.closest(".hero__mark")).not.toBeNull();
+    expect(figure.closest(".hero__text")).toBeNull();
+    expect(container.querySelector(".hero__mark .hero__symbol")).not.toBeNull();
     const art = Array.from(container.querySelectorAll<HTMLElement>("pre.ascii"));
-    expect(art.map((el) => el.className)).toEqual([
-      "ascii ascii--hero hero__ascii",
-      "ascii ascii--transition-a",
-      "ascii ascii--transition-b",
-    ]);
-    // Na margem da marca (não na coluna do texto) e entre as seções.
-    expect(art[0].closest(".hero__mark")).not.toBeNull();
-    expect(art[0].closest(".hero__text")).toBeNull();
-    expect(art[1].closest(".ascii-transition")?.previousElementSibling).toHaveAttribute("id", "inicio");
-    expect(art[1].closest(".ascii-transition")?.nextElementSibling).toHaveAttribute("id", "sobre");
-    expect(art[2].closest(".ascii-transition")?.nextElementSibling).toBeNull();
+    expect(art.map((el) => el.className)).toEqual(["ascii ascii--transition-a", "ascii ascii--transition-b"]);
+    expect(art[0].closest(".ascii-transition")?.previousElementSibling).toHaveAttribute("id", "inicio");
+    expect(art[0].closest(".ascii-transition")?.nextElementSibling).toHaveAttribute("id", "sobre");
+    expect(art[1].closest(".ascii-transition")?.nextElementSibling).toBeNull();
+    art.push(figure);
     // Nada do ASCII aparece para leitores de tela.
     for (const el of art) expect(el.closest('[aria-hidden="true"]')).not.toBeNull();
   });
