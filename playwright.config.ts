@@ -8,9 +8,9 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL: `http://127.0.0.1:${port}` },
   webServer: {
-    command: `node scripts/serve-static.mjs out ${port}`,
+    command: `npm run preview`,
     url: `http://127.0.0.1:${port}`,
-    // Sempre sobe um servidor novo da pasta out/ atual (evita testar uma prévia antiga presa na porta).
+    // Sempre sobe um servidor novo do build atual (evita testar uma prévia antiga presa na porta).
     reuseExistingServer: false,
   },
   projects: [

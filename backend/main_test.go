@@ -9,7 +9,7 @@ import (
 )
 
 func TestAPIWithoutPreview(t *testing.T) {
-	h := handler(&url.URL{Scheme: "http", Host: "127.0.0.1:0"})
+	h := handler(&url.URL{Scheme: "http", Host: "127.0.0.1:0"}, nil)
 	for _, tc := range []struct {
 		method string
 		path   string
@@ -49,7 +49,7 @@ func TestSameOriginPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := handler(target)
+	h := handler(target, nil)
 	for path, status := range map[string]int{"/": 200, "/_next/static/site.js?v=1": 200, "/ausente": 404} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))

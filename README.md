@@ -1,6 +1,6 @@
 # base7-lab
 
-Site institucional da Base7 em React com Next.js, exportado como HTML estático.
+Site institucional da Base7 em React com Next.js, executado em Node. A API editorial usa Go e PostgreSQL. Veja o [guia de acesso local](backend/README.md).
 
 ## Requisitos
 
@@ -14,12 +14,12 @@ Site institucional da Base7 em React com Next.js, exportado como HTML estático.
 | Comando | O que faz |
 | --- | --- |
 | `npm install` | Instala as dependências |
-| `npm run dev` | Servidor de desenvolvimento em `http://localhost:3000` |
-| `npm run build` | Gera o site estático na pasta `out/` |
-| `npm run preview` | Serve a pasta `out/` em `http://127.0.0.1:4173` (prévia local) |
+| `npm run dev` | Servidor de desenvolvimento em `http://127.0.0.1:3000` |
+| `npm run build` | Compila a aplicação Next.js |
+| `npm run preview` | Inicia o Next.js em `http://127.0.0.1:4173` (prévia local) |
 | `npm run lint` | Verificação de tipos (TypeScript) |
 | `npm test` | Testes unitários (Vitest + Testing Library) |
-| `npm run test:e2e` | Testes no navegador (Playwright) sobre a pasta `out/` |
+| `npm run test:e2e` | Testes no navegador (Playwright) sobre a prévia Node |
 | `npm run check` | Tudo acima em sequência |
 
 Na primeira execução dos testes no navegador: `npx playwright install chromium firefox`.
@@ -32,7 +32,7 @@ podman run --rm --ipc=host --security-opt label=disable -v "$PWD":/work -w /work
   npx playwright test --project=webkit --project=mobile-webkit
 ```
 
-A prévia local (`npm run preview`) só escuta em `127.0.0.1` e só entrega arquivos de dentro de `out/`.
+A prévia local (`npm run preview`) só escuta em `127.0.0.1` e encaminha `/api/*` para o Go. A página institucional funciona sem banco.
 
 ## Estrutura
 
