@@ -92,8 +92,13 @@ export function InteractiveBackground({ children }: { children?: ReactNode }) {
       el.dataset.mode = mode;
       if (paused) el.dataset.paused = "true";
       else delete el.dataset.paused;
-      // Os desenhos ASCII ficam fora do fundo; o atributo na raiz também os pausa.
-      document.documentElement.toggleAttribute("data-motion-paused", paused);
+      // Os desenhos ASCII ficam fora do fundo; os atributos na raiz também os
+      // controlam. data-motion-live é o sinal explícito de movimento ativo: sem
+      // ele (sem JS, scripts bloqueados, pausa ou movimento reduzido) o CSS não
+      // anima nada.
+      const root = document.documentElement;
+      root.toggleAttribute("data-motion-paused", paused);
+      root.toggleAttribute("data-motion-live", mode !== "static");
       let current = { ...REST };
       let target = { ...REST };
       let frame = 0;
@@ -159,6 +164,7 @@ export function InteractiveBackground({ children }: { children?: ReactNode }) {
       unsubscribe();
       cleanup();
       document.documentElement.removeAttribute("data-motion-paused");
+      document.documentElement.removeAttribute("data-motion-live");
       reduced.removeEventListener("change", start);
       fine.removeEventListener("change", start);
     };

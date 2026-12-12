@@ -211,6 +211,34 @@ describe("InteractiveBackground", () => {
     expect(bg.dataset.paused).toBeUndefined();
   });
 
+  it("marca movimento ativo na raiz só quando algo anima", async () => {
+    const root = document.documentElement;
+    mockMedia({ reduced: false, fine: true });
+    const { unmount } = render(<InteractiveBackground />);
+    expect(root).toHaveAttribute("data-motion-live");
+
+    act(() => setMotionPaused(true));
+    expect(root).not.toHaveAttribute("data-motion-live");
+    act(() => setMotionPaused(false));
+    expect(root).toHaveAttribute("data-motion-live");
+
+    unmount();
+    expect(root).not.toHaveAttribute("data-motion-live");
+  });
+
+  it("sem sinal de movimento ativo com movimento reduzido ou pausa salva", () => {
+    const root = document.documentElement;
+    mockMedia({ reduced: true, fine: true });
+    const first = render(<InteractiveBackground />);
+    expect(root).not.toHaveAttribute("data-motion-live");
+    first.unmount();
+
+    window.localStorage.setItem(MOTION_KEY, "pausado");
+    mockMedia({ reduced: false, fine: false });
+    render(<InteractiveBackground />);
+    expect(root).not.toHaveAttribute("data-motion-live");
+  });
+
   it("ao desmontar, tira o atributo de pausa da raiz", () => {
     window.localStorage.setItem(MOTION_KEY, "pausado");
     mockMedia({ reduced: false, fine: true });
