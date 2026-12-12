@@ -2,52 +2,77 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SectionRef } from "@/content/sections";
+import { Logo } from "./Logo";
 
 type Props = { name: string; sections: SectionRef[] };
 
+const MENU_ID = "menu-principal";
+
 /**
  * Cabeçalho fixo com navegação por âncoras.
- * Sem JavaScript, os links ficam sempre visíveis (o botão de menu só
- * aparece quando o elemento <html> recebe a classe `js`).
+ *
+ * Em telas estreitas o menu é um popover nativo do HTML: o botão abre e fecha
+ * o painel sem depender do JavaScript da página (Esc, toque fora e devolução
+ * do foco também são do navegador). O React só acrescenta melhorias:
+ * aria-expanded explícito, foco no botão "Fechar" ao abrir e fechamento ao
+ * escolher um link. Em navegadores sem popover e em telas largas, os links
+ * ficam sempre visíveis (regras em globals.css).
  */
 export function SiteHeader({ name, sections }: Props) {
+  const navRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [open, setOpen] = useState(false);
-  const toggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        toggleRef.current?.focus();
-      }
+    setHydrated(true);
+    const nav = navRef.current;
+    if (!nav) return;
+    const onToggle = (event: Event) => {
+      const isOpen = (event as ToggleEvent).newState === "open";
+      setOpen(isOpen);
+      if (isOpen) closeRef.current?.focus();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+    nav.addEventListener("toggle", onToggle);
+    return () => nav.removeEventListener("toggle", onToggle);
+  }, []);
+
+  const closeMenu = () => {
+    if (open) navRef.current?.hidePopover?.();
+  };
 
   return (
-    <header className="site-header" data-open={open ? "true" : "false"}>
+    <header className="site-header">
       <div className="container site-header__inner">
-        <a className="site-header__brand" href="#inicio">
-          {name}
+        <a className="site-header__brand" href="#inicio" aria-label={`${name}, início`}>
+          <Logo className="site-header__logo" />
+          <span aria-hidden="true">{name}</span>
         </a>
         <button
-          ref={toggleRef}
           type="button"
           className="site-header__toggle"
-          aria-expanded={open}
-          aria-controls="menu-principal"
-          onClick={() => setOpen((value) => !value)}
+          popoverTarget={MENU_ID}
+          aria-controls={MENU_ID}
+          // Antes da hidratação o navegador informa o estado do popover sozinho.
+          aria-expanded={hydrated ? open : undefined}
         >
-          <span className="visually-hidden">{open ? "Fechar menu" : "Abrir menu"}</span>
+          <span className="visually-hidden">Menu</span>
           <span className="site-header__toggle-icon" aria-hidden="true" />
         </button>
-        <nav id="menu-principal" className="site-header__nav" aria-label="Principal">
+        <nav ref={navRef} id={MENU_ID} className="site-header__nav" aria-label="Principal" popover="auto">
+          <button
+            ref={closeRef}
+            type="button"
+            className="site-header__close"
+            popoverTarget={MENU_ID}
+            popoverTargetAction="hide"
+          >
+            Fechar
+          </button>
           <ul role="list">
             {sections.map((section) => (
               <li key={section.id}>
-                <a href={`#${section.id}`} onClick={() => setOpen(false)}>
+                <a href={`#${section.id}`} onClick={closeMenu}>
                   {section.label}
                 </a>
               </li>

@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-const sections = ["sobre", "solucoes", "contato"];
+// Sem canal validado, a seção de contato fica oculta (decisão do CMO).
+const sections = ["sobre"];
 
 test.describe("estrutura institucional", () => {
   test("metadados e idioma", async ({ page }) => {
@@ -30,25 +31,64 @@ test.describe("estrutura institucional", () => {
     }
   });
 
-  test("a chamada principal leva ao contato", async ({ page }) => {
+  test("sem canal validado, não há seção nem links de contato", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#contato")).toHaveCount(0);
+    await expect(page.locator('a[href="#contato"]')).toHaveCount(0);
+    await expect(page.getByText(/sendo preparados|em breve/i)).toHaveCount(0);
+  });
+
+  test("a chamada principal leva à apresentação", async ({ page }) => {
     await page.goto("/");
     await page.locator(".hero .button").click();
-    await expect(page).toHaveURL(/#contato$/);
-    await expect(page.locator("#contato h2")).toBeInViewport();
+    await expect(page).toHaveURL(/#sobre$/);
+    await expect(page.locator("#sobre h2")).toBeInViewport();
   });
 
   test("navegação pelo menu", async ({ page, isMobile }) => {
     await page.goto("/");
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    const toggle = page.getByRole("button", { name: "Menu" });
     for (const id of sections) {
       if (isMobile) {
-        await page.getByRole("button", { name: "Abrir menu" }).click();
+        await toggle.click();
+        await expect(nav).toBeVisible();
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
       }
-      await page.getByRole("navigation", { name: "Principal" }).locator(`a[href="#${id}"]`).click();
+      await nav.locator(`a[href="#${id}"]`).click();
       await expect(page).toHaveURL(new RegExp(`#${id}$`));
       await expect(page.locator(`#${id} h2`)).toBeInViewport();
       if (isMobile) {
-        await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveAttribute("aria-expanded", "false");
+        await expect(nav).toBeHidden();
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
       }
+    }
+  });
+
+  test("menu em tela estreita: Esc fecha e devolve o foco ao botão", async ({ page, isMobile }) => {
+    test.skip(isMobile, "teclado roda nos perfis de desktop, em largura de celular");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/");
+    const toggle = page.getByRole("button", { name: "Menu" });
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    await toggle.click();
+    await expect(page.getByRole("button", { name: "Fechar" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(nav).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await toggle.click();
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await expect(nav).toBeHidden();
+  });
+
+  test("em tela larga os links ficam em linha, sem botão de menu", async ({ page, isMobile }) => {
+    test.skip(isMobile, "largura fixa roda nos perfis de desktop");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Menu" })).toBeHidden();
+    await expect(page.locator(".site-header__close")).toBeHidden();
+    for (const id of sections) {
+      await expect(page.getByRole("navigation", { name: "Principal" }).locator(`a[href="#${id}"]`)).toBeVisible();
     }
   });
 
@@ -77,16 +117,49 @@ test.describe("estrutura institucional", () => {
   }
 });
 
+// Em tela estreita o menu precisa funcionar mesmo que o JavaScript da página
+// não carregue: o controle é nativo do HTML (popover).
+async function menuNativoFunciona(page: Page) {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await expect(page.locator("h1")).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Menu" });
+  const nav = page.getByRole("navigation", { name: "Principal" });
+  await expect(toggle).toBeVisible();
+  await expect(nav).toBeHidden();
+  for (const id of sections) {
+    await toggle.click();
+    await expect(nav.locator(`a[href="#${id}"]`)).toBeVisible();
+    await nav.locator(`a[href="#${id}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`#${id}$`));
+    await expect(page.locator(`#${id} h2`)).toBeInViewport();
+    // Sem o JavaScript, o painel fica aberto até a pessoa fechar.
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await expect(nav).toBeHidden();
+  }
+  await toggle.click();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+}
+
 test.describe("sem JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("o conteúdo e a navegação ficam disponíveis", async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto("/");
-    await expect(page.locator("h1")).toBeVisible();
-    await expect(page.locator(".site-header__toggle")).toBeHidden();
-    for (const id of sections) {
-      await expect(page.getByRole("navigation", { name: "Principal" }).locator(`a[href="#${id}"]`)).toBeVisible();
-    }
+  test("o conteúdo aparece e o menu nativo funciona em tela estreita", async ({ page }) => {
+    await menuNativoFunciona(page);
+  });
+});
+
+test.describe("JavaScript principal indisponível", () => {
+  test("o menu nativo funciona mesmo com os scripts da página bloqueados", async ({ page }) => {
+    let blocked = 0;
+    await page.route("**/_next/static/**/*.js", (route) => {
+      blocked += 1;
+      return route.abort();
+    });
+    await menuNativoFunciona(page);
+    expect(blocked).toBeGreaterThan(0);
+    // Sem hidratação, o React não chegou a marcar aria-expanded.
+    await expect(page.getByRole("button", { name: "Menu" })).not.toHaveAttribute("aria-expanded", /.*/);
   });
 });

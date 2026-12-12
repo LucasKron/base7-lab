@@ -1,7 +1,7 @@
-export function PreviewNotice() {
+export function PreviewNotice({ text }: { text: string }) {
   return (
     <p className="preview-notice" role="note">
-      Prévia local · conteúdo genérico de teste, não representa a Base7
+      {text}
     </p>
   );
 }

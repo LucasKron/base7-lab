@@ -3,15 +3,16 @@ import type { SiteContent } from "./site";
 export type SectionRef = { id: string; label: string };
 
 /**
- * Seções navegáveis, na ordem da página. Seções sem conteúdo
- * (ex.: projetos sem casos autorizados) ficam fora do menu e da página.
+ * Seções navegáveis, na ordem da página. Seções sem conteúdo (soluções ou
+ * projetos sem fatos aprovados, contato sem canal validado) ficam fora do
+ * menu, do rodapé e da página.
  */
 export function getSections(content: SiteContent): SectionRef[] {
   const sections: (SectionRef | null)[] = [
     { id: "sobre", label: "Sobre" },
-    { id: "solucoes", label: "Soluções" },
+    content.solutions.items.length > 0 ? { id: "solucoes", label: "Soluções" } : null,
     content.projects.items.length > 0 ? { id: "projetos", label: "Projetos" } : null,
-    { id: "contato", label: "Contato" },
+    content.contact.channels.length > 0 ? { id: "contato", label: "Contato" } : null,
   ];
   return sections.filter((s): s is SectionRef => s !== null);
 }

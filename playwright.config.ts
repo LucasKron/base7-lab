@@ -10,7 +10,7 @@ export default defineConfig({
   webServer: {
     command: `node scripts/serve-static.mjs out ${port}`,
     url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: true,
+    reuseExistingServer: false,
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

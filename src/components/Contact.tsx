@@ -1,12 +1,10 @@
-import type { SiteContent } from "@/content/site";
+import type { Link } from "@/content/site";
 
-export function ContactChannels({ contact }: { contact: SiteContent["contact"] }) {
-  if (contact.channels.length === 0) {
-    return <p className="contact__pending">{contact.pending}</p>;
-  }
+/** Lista de canais validados (a seção só é exibida quando há pelo menos um). */
+export function ContactChannels({ channels }: { channels: Link[] }) {
   return (
     <ul className="contact__list" role="list">
-      {contact.channels.map((channel) => {
+      {channels.map((channel) => {
         const external = /^https?:\/\//.test(channel.href);
         return (
           <li key={channel.href}>
