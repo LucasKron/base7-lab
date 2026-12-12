@@ -3,7 +3,14 @@ import { request } from "node:http";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HOST, createPreviewServer, isInside, resolveRequestPath } from "./serve-static.mjs";
+import {
+  HOST,
+  containedFile,
+  createPreviewServer,
+  isInside,
+  notFoundResponse,
+  resolveRequestPath,
+} from "./serve-static.mjs";
 
 // Requisição crua: o cliente não normaliza "..", como faria um navegador.
 function get(port, path) {
@@ -94,6 +101,76 @@ describe("servidor da prévia", () => {
   });
 
   it("arquivo inexistente usa a página 404", async () => {
-    expect(await get(port, "/nao-existe")).toMatchObject({ status: 404, body: "nao encontrado" });
+    const res = await get(port, "/nao-existe");
+    expect(res).toMatchObject({ status: 404, body: "nao encontrado" });
+    expect(res.type).toMatch(/text\/html/);
+  });
+});
+
+describe("página 404 fora do alcance", () => {
+  let base;
+
+  // Sobe um servidor com `prepare(root)` aplicado à pasta e devolve a resposta de /nao-existe.
+  async function notFoundWith(prepare) {
+    const root = await mkdtemp(join(base, "out-"));
+    await writeFile(join(root, "index.html"), "inicio");
+    await prepare(root);
+    const server = createPreviewServer(root);
+    await new Promise((ok) => server.listen(0, HOST, ok));
+    try {
+      return await get(server.address().port, "/nao-existe");
+    } finally {
+      await new Promise((ok) => server.close(ok));
+    }
+  }
+
+  beforeAll(async () => {
+    base = await mkdtemp(join(tmpdir(), "b7-404-"));
+    await mkdir(join(base, "segredo"));
+    await writeFile(join(base, "segredo", "pagina.html"), "SEGREDO");
+  });
+
+  afterAll(async () => {
+    await rm(base, { recursive: true, force: true });
+  });
+
+  it("sem 404.html responde o texto padrão", async () => {
+    const res = await notFoundWith(async () => {});
+    expect(res).toMatchObject({ status: 404, body: "Not found" });
+    expect(res.type).toMatch(/text\/plain/);
+  });
+
+  it("404.html como link simbólico para fora da pasta não é lido", async () => {
+    const res = await notFoundWith((root) => symlink(join(base, "segredo", "pagina.html"), join(root, "404.html")));
+    expect(res).toMatchObject({ status: 404, body: "Not found" });
+    expect(res.body).not.toContain("SEGREDO");
+    expect(res.type).toMatch(/text\/plain/);
+  });
+
+  it("404.html que não é arquivo responde o texto padrão", async () => {
+    const res = await notFoundWith((root) => mkdir(join(root, "404.html")));
+    expect(res).toMatchObject({ status: 404, body: "Not found" });
+  });
+
+  it("404.html por link simbólico dentro da pasta continua valendo", async () => {
+    const res = await notFoundWith(async (root) => {
+      await writeFile(join(root, "erro.html"), "erro interno");
+      await symlink(join(root, "erro.html"), join(root, "404.html"));
+    });
+    expect(res).toMatchObject({ status: 404, body: "erro interno" });
+  });
+});
+
+describe("containedFile / notFoundResponse", () => {
+  it("recusa caminho inexistente e aceita arquivo dentro da pasta", async () => {
+    const root = await mkdtemp(join(tmpdir(), "b7-cf-"));
+    try {
+      await writeFile(join(root, "404.html"), "ok");
+      expect(await containedFile(root, join(root, "nada.html"))).toBeNull();
+      expect(await containedFile(root, join(root, "404.html"))).toMatch(/404\.html$/);
+      expect(String((await notFoundResponse(root)).body)).toBe("ok");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });
